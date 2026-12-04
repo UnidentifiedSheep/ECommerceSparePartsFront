@@ -24,13 +24,10 @@
     </el-form>
     <template #footer>
       <div class="payment-actions">
-        <el-button text :disabled="busy || !canSubmit" @click="confirm(null)">{{ t('documentPayment.withoutPayment') }}</el-button>
-        <div class="payment-confirm">
-          <el-button :disabled="busy" @click="open = false">{{ t('common.actions.cancel') }}</el-button>
-          <el-button type="primary" :disabled="!canSubmit || amount === undefined || amount <= 0" :loading="busy" @click="confirm(amount)">
-            {{ t('documentPayment.pay') }}
-          </el-button>
-        </div>
+        <el-button :disabled="busy || !canSubmit" @click="confirm(null)">{{ t('documentPayment.withoutPayment') }}</el-button>
+        <el-button type="primary" :disabled="!canSubmit || amount === undefined || amount <= 0" :loading="busy" @click="confirm(amount)">
+          {{ t('documentPayment.pay') }}
+        </el-button>
       </div>
     </template>
   </el-dialog>
@@ -104,8 +101,6 @@ async function confirm(value: number | null | undefined) {
 .payment-form :deep(.el-input-group__append) { padding-inline: 12px; }
 .payment-form :deep(.el-input__inner) { font-variant-numeric: tabular-nums; }
 .payment-error { color: var(--el-color-danger); margin: 8px 0 0; }
-.payment-actions, .payment-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.payment-actions { justify-content: space-between; }
-.payment-confirm { margin-inline-start: auto; }
+.payment-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .payment-actions :deep(.el-button) { margin: 0; }
 </style>
