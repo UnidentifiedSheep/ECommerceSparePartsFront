@@ -337,7 +337,7 @@
       </div>
     </template>
 
-    <ProductSelectorDialog v-model="productSelectorOpen" :storage-code="form.storageCode" @select="addProduct" @closed="lineNavigation.focusPending" />
+    <ProductSelectorDialog v-model="productSelectorOpen" :storage-code="form.storageCode" default-stock-sort @select="addProduct" @closed="lineNavigation.focusPending" />
     <SaleJsonImportDialog v-model="jsonImportOpen" :storage-code="form.storageCode" :currency-id="form.currencyId"
       :currency-label="selectedCurrency?.name" :currency-sign="selectedCurrency?.currencySign" :existing="existingImportItems" @import="addImportedItems" />
     <StorageContentBatchesDialog

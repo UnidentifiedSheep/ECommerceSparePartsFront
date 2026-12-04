@@ -73,14 +73,6 @@
           </div>
 
           <div class="form-grid">
-            <el-form-item :label="t('purchases.supplier')" class="span-4">
-              <OrganizationSelector
-                v-model="form.supplier"
-                :placeholder="t('purchases.selectSupplier')"
-                :clearable="false"
-              />
-            </el-form-item>
-
             <el-form-item :label="t('purchases.arrivalStorage')" class="span-4">
               <el-select v-model="form.storageCode" filterable class="w-full" :placeholder="t('purchases.selectStorage')">
                 <el-option
@@ -90,6 +82,14 @@
                   :value="storage.code"
                 />
               </el-select>
+            </el-form-item>
+
+            <el-form-item :label="t('purchases.supplier')" class="span-4">
+              <OrganizationSelector
+                v-model="form.supplier"
+                :placeholder="t('purchases.selectSupplier')"
+                :clearable="false"
+              />
             </el-form-item>
 
             <el-form-item :label="t('purchases.purchaseDate')" class="span-4">
@@ -196,7 +196,7 @@
       </div>
     </template>
 
-    <ProductSelectorDialog v-model="productSelectorOpen" @select="addProduct" @closed="lineNavigation.focusPending" />
+    <ProductSelectorDialog v-model="productSelectorOpen" default-stock-sort @select="addProduct" @closed="lineNavigation.focusPending" />
     <PurchaseJsonImportDialog v-model="jsonImportOpen" :storage-code="form.storageCode" :currency="selectedCurrency" @import="addImportedItems" />
   </el-dialog>
 </template>

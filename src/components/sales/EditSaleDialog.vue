@@ -319,7 +319,7 @@
       </div>
     </template>
 
-    <ProductSelectorDialog v-model="productSelectorOpen" :storage-code="props.sale?.storageCode" @select="addProduct" @closed="lineNavigation.focusPending" />
+    <ProductSelectorDialog v-model="productSelectorOpen" :storage-code="props.sale?.storageCode" default-stock-sort @select="addProduct" @closed="lineNavigation.focusPending" />
     <StorageContentBatchesDialog
       v-model="storageBatchesOpen"
       :storage-code="props.sale?.storageCode"
