@@ -177,7 +177,7 @@
       </div>
     </template>
 
-    <ProductSelectorDialog v-model="productSelectorOpen" default-stock-sort @select="addProduct" @closed="lineNavigation.focusPending" />
+    <ProductSelectorDialog v-model="productSelectorOpen" :storage-code="props.purchase?.storageCode" default-stock-sort @select="addProduct" @closed="lineNavigation.focusPending" />
   </el-dialog>
 </template>
 
