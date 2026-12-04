@@ -166,6 +166,63 @@
           </header>
 
           <el-tabs v-model="detailsTab" class="organization-tabs">
+            <el-tab-pane v-if="canViewFinances" :label="t('organizationPage.finances')" name="finances">
+              <div v-loading="financesLoading" class="finances-content">
+                <div v-if="financialInfo" class="financial-summary">
+                  <div class="current-balance">
+                    <span>{{ t('organizationPage.currentBalance') }}</span>
+                    <strong :class="amountClass(financialInfo.financialProfile?.netPositionInBaseCurrency ?? 0)">
+                      {{ formatAmount(financialInfo.financialProfile?.netPositionInBaseCurrency ?? 0, baseCurrency) }}
+                    </strong>
+                  </div>
+                  <div v-if="summaryCurrencyBalances.length" class="currency-balances" :aria-label="t('organizationPage.currencyBalances')">
+                    <div v-for="balance in summaryCurrencyBalances" :key="balance.currency.id" class="currency-balance">
+                      <span>{{ balance.currency.shortName }}</span>
+                      <strong :class="amountClass(balance.balance)">{{ formatAmount(balance.balance, balance.currency) }}</strong>
+                    </div>
+                  </div>
+                  <div class="minimal-balance-row">
+                    <span>{{ t('organizationPage.minimumBalanceLabel') }}:</span>
+                    <template v-if="!minimalBalanceEditing">
+                      <strong>{{ formatAmount(financialInfo.financialProfile?.minimalAllowedBalance ?? 0, baseCurrency) }}</strong>
+                      <el-button v-if="canEditFinances" :icon="EditPen" size="small" text :aria-label="t('organizationPage.editMinimalBalance')" :title="t('organizationPage.editMinimalBalance')" @click="minimalBalanceEditing = true" />
+                    </template>
+                    <div v-else class="minimal-balance-control">
+                      <el-input-number
+                        v-model="minimalAllowedBalance"
+                        :precision="2"
+                        :controls="false"
+                        size="small"
+                        :disabled="financesSaving"
+                        :aria-label="t('organizationPage.minimalBalance')"
+                        @keydown.enter.prevent="saveFinancialProfile"
+                        @keydown.esc.stop.prevent="cancelMinimalBalanceEdit"
+                      />
+                      <el-button
+                        type="primary"
+                        size="small"
+                        :disabled="!Number.isFinite(minimalAllowedBalance)"
+                        :loading="financesSaving"
+                        @click="saveFinancialProfile"
+                      >
+                        {{ t('common.actions.save') }}
+                      </el-button>
+                      <el-button size="small" :disabled="financesSaving" @click="cancelMinimalBalanceEdit">{{ t('common.actions.cancel') }}</el-button>
+                    </div>
+                  </div>
+                </div>
+
+                <OrganizationTransactionsPanel
+                  v-if="detailsTab === 'finances' && canViewTransactions"
+                  :key="selectedOrganization.id"
+                  :organization-id="selectedOrganization.id"
+                  :refresh-key="transactionsRefreshKey"
+                  @refresh-finances="loadFinances"
+                  @reversed="handleTransactionReversed"
+                />
+              </div>
+            </el-tab-pane>
+
             <el-tab-pane :label="t('organizationPage.members')" name="members">
               <div class="tab-toolbar">
                 <div>
@@ -224,63 +281,6 @@
                 <el-button v-if="membersHasNext" :loading="membersLoading" @click="loadMembers(false)">
                   {{ t('common.actions.loadMore') }}
                 </el-button>
-              </div>
-            </el-tab-pane>
-
-            <el-tab-pane v-if="canViewFinances" :label="t('organizationPage.finances')" name="finances">
-              <div v-loading="financesLoading" class="finances-content">
-                <div v-if="financialInfo" class="financial-summary">
-                  <div class="current-balance">
-                    <span>{{ t('organizationPage.currentBalance') }}</span>
-                    <strong :class="amountClass(financialInfo.financialProfile?.netPositionInBaseCurrency ?? 0)">
-                      {{ formatAmount(financialInfo.financialProfile?.netPositionInBaseCurrency ?? 0, baseCurrency) }}
-                    </strong>
-                  </div>
-                  <div v-if="summaryCurrencyBalances.length" class="currency-balances" :aria-label="t('organizationPage.currencyBalances')">
-                    <div v-for="balance in summaryCurrencyBalances" :key="balance.currency.id" class="currency-balance">
-                      <span>{{ balance.currency.shortName }}</span>
-                      <strong :class="amountClass(balance.balance)">{{ formatAmount(balance.balance, balance.currency) }}</strong>
-                    </div>
-                  </div>
-                  <div class="minimal-balance-row">
-                    <span>{{ t('organizationPage.minimumBalanceLabel') }}:</span>
-                    <template v-if="!minimalBalanceEditing">
-                      <strong>{{ formatAmount(financialInfo.financialProfile?.minimalAllowedBalance ?? 0, baseCurrency) }}</strong>
-                      <el-button v-if="canEditFinances" :icon="EditPen" size="small" text :aria-label="t('organizationPage.editMinimalBalance')" :title="t('organizationPage.editMinimalBalance')" @click="minimalBalanceEditing = true" />
-                    </template>
-                    <div v-else class="minimal-balance-control">
-                      <el-input-number
-                        v-model="minimalAllowedBalance"
-                        :precision="2"
-                        :controls="false"
-                        size="small"
-                        :disabled="financesSaving"
-                        :aria-label="t('organizationPage.minimalBalance')"
-                        @keydown.enter.prevent="saveFinancialProfile"
-                        @keydown.esc.stop.prevent="cancelMinimalBalanceEdit"
-                      />
-                      <el-button
-                        type="primary"
-                        size="small"
-                        :disabled="!Number.isFinite(minimalAllowedBalance)"
-                        :loading="financesSaving"
-                        @click="saveFinancialProfile"
-                      >
-                        {{ t('common.actions.save') }}
-                      </el-button>
-                      <el-button size="small" :disabled="financesSaving" @click="cancelMinimalBalanceEdit">{{ t('common.actions.cancel') }}</el-button>
-                    </div>
-                  </div>
-                </div>
-
-                <OrganizationTransactionsPanel
-                  v-if="detailsTab === 'finances' && canViewTransactions"
-                  :key="selectedOrganization.id"
-                  :organization-id="selectedOrganization.id"
-                  :refresh-key="transactionsRefreshKey"
-                  @refresh-finances="loadFinances"
-                  @reversed="handleTransactionReversed"
-                />
               </div>
             </el-tab-pane>
           </el-tabs>
@@ -507,7 +507,7 @@ const queryState = useListQueryState({
 }, () => loadOrganizations(false))
 
 const detailsLoading = ref(false)
-const detailsTab = ref('members')
+const detailsTab = ref(canViewFinances.value ? 'finances' : 'members')
 const members = ref<OrganizationMemberModel[]>([])
 const membersPage = ref(0)
 const membersHasNext = ref(false)
@@ -1083,6 +1083,9 @@ watch([page, limit], ([currentPage, currentLimit], [, previousLimit]) => {
   void loadOrganizations(false)
 })
 watch(() => route.query.organizationId, () => selectOrganizationFromRoute())
+watch(canViewFinances, (allowed) => {
+  if (!allowed && detailsTab.value === 'finances') detailsTab.value = 'members'
+})
 watch(
   () => createForm.name,
   () => {
