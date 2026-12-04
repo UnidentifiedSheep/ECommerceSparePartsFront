@@ -49,13 +49,9 @@
             <span>{{ t('sales.products') }}</span>
             <strong>{{ totalItemCount }}</strong>
           </div>
-          <div>
+          <div class="summary-discount">
             <span>{{ t('sales.discount') }}</span>
             <strong>{{ formatCurrency(totalDiscount, selectedCurrency?.currencySign) }}</strong>
-          </div>
-          <div>
-            <span>{{ t('sales.remaining') }}</span>
-            <strong>{{ formatCurrency(remainingPayment, selectedCurrency?.currencySign) }}</strong>
           </div>
         </div>
 
@@ -116,10 +112,6 @@
                   :value="currency.id"
                 />
               </el-select>
-            </el-form-item>
-
-            <el-form-item :label="t('sales.paid')" class="span-4">
-              <el-input-number v-model="form.payedSum" :min="0" :precision="2" :controls="false" class="w-full" />
             </el-form-item>
 
             <el-form-item :label="t('sales.saleDiscount')" class="span-4 sale-discount-field">
@@ -330,13 +322,22 @@
         </div>
         <div class="footer-actions">
           <el-button size="large" :disabled="isSaving" @click="closeGuard.requestClose">{{ t('common.actions.cancel') }}</el-button>
-          <el-button size="large" type="primary" :disabled="!canSave" :aria-describedby="saveIssue ? 'sale-create-validation' : undefined" :loading="isSaving" @click="save()">
+          <el-button size="large" type="primary" :disabled="!canSave || !selectedCurrency || jsonImportOpen" :aria-describedby="saveIssue ? 'sale-create-validation' : undefined" :loading="isSaving" @click="paymentOpen = true">
             {{ t('sales.create') }}
           </el-button>
         </div>
       </div>
     </template>
 
+    <DocumentPaymentDialog
+      v-if="selectedCurrency"
+      v-model="paymentOpen"
+      kind="sale"
+      :total="saleTotal"
+      :currency="selectedCurrency"
+      :can-submit="canSave"
+      :save="save"
+    />
     <ProductSelectorDialog v-model="productSelectorOpen" :storage-code="form.storageCode" default-stock-sort @select="addProduct" @closed="lineNavigation.focusPending" />
     <SaleJsonImportDialog v-model="jsonImportOpen" :storage-code="form.storageCode" :currency-id="form.currencyId"
       :currency-label="selectedCurrency?.name" :currency-sign="selectedCurrency?.currencySign" :existing="existingImportItems" @import="addImportedItems" />
@@ -354,6 +355,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { Check, Close, Delete, MoreFilled, Plus, RefreshRight } from '@element-plus/icons-vue'
 import { ElMessage, ElNotification } from 'element-plus'
+import DocumentPaymentDialog from '@/components/common/DocumentPaymentDialog.vue'
 import ProductSelectorDialog from '@/components/selectors/ProductSelectorDialog.vue'
 import ProductSaleHistoryPanel from '@/components/sales/ProductSaleHistoryPanel.vue'
 import type { AppliedPriceRecommendation } from '@/services/api/priceRecommendation'
@@ -412,6 +414,7 @@ const storageBatchesProduct = ref<ProductSearchModel>()
 const historyPanelOpen = ref(false)
 const selectedHistoryItemIndex = ref<number | null>(null)
 const isSaving = ref(false)
+const paymentOpen = ref(false)
 const isStockLoading = ref(false)
 const stockLoadFailed = ref(false)
 const saleDiscount = ref(0)
@@ -425,7 +428,6 @@ const form = reactive({
   storageCode: undefined as string | undefined,
   saleDateTime: toLocalDateTimeInputValue(new Date()),
   comment: '',
-  payedSum: undefined as number | undefined,
   applySaleDiscountToAll: false,
   items: [] as SaleItemForm[],
 })
@@ -460,10 +462,6 @@ const hasCustomSaleDiscount = computed(() => Math.abs(saleDiscount.value) > 0.00
 
 const totalItemCount = computed(() => (
   form.items.reduce((sum, item) => sum + item.count, 0)
-))
-
-const remainingPayment = computed(() => (
-  Math.max(saleTotal.value - (form.payedSum ?? 0), 0)
 ))
 
 const completionSteps = computed(() => [
@@ -516,7 +514,6 @@ function resetForm() {
   form.storageCode = undefined
   form.saleDateTime = toLocalDateTimeInputValue(new Date())
   form.comment = ''
-  form.payedSum = undefined
   form.applySaleDiscountToAll = false
   form.items = []
   historyPanelOpen.value = true
@@ -756,7 +753,7 @@ function formatCurrency(value: number, sign?: string) {
   return `${value.toLocaleString(locale.value)} ${sign ?? ''}`.trim()
 }
 
-async function save() {
+async function save(payedSum: number | null) {
   if (!canSave.value || !form.buyer?.member || !form.currencyId || !form.storageCode || isSaving.value) return
 
   fillMissingManualDiscountPrices()
@@ -776,7 +773,7 @@ async function save() {
         comment: item.comment.trim() || null,
       })),
       comment: form.comment.trim() || null,
-      payedSum: form.payedSum ?? null,
+      payedSum,
     })
 
     ElNotification({
@@ -798,6 +795,7 @@ async function save() {
 }
 
 watch(isOpen, (open) => {
+  if (!open) paymentOpen.value = false
   if (open) {
     resetForm()
     return
@@ -839,6 +837,9 @@ watch(
 </script>
 
 <style scoped src="@/assets/sale-dialog.css"></style>
+<style scoped>
+.summary-grid .summary-discount { grid-column: 1 / -1; border-right: 0; border-top: 1px solid var(--app-border); }
+</style>
 <style scoped src="@/assets/document-positions.css"></style>
 
 <style>
