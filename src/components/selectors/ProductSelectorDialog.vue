@@ -234,7 +234,7 @@ import { resolveSkuHighlight } from '@/utils/searchHighlights.ts'
 
 type SearchPreset = 'Exact' | 'Normal' | 'Broad'
 
-const props = defineProps<{ storageCode?: string }>()
+const props = defineProps<{ storageCode?: string; defaultStockSort?: boolean }>()
 const { locale, t } = useI18n()
 const { hasPermission } = usePermissions()
 const isOpen = defineModel<boolean>({ required: true })
@@ -249,7 +249,8 @@ const producerNames = ref<Record<number, string>>({})
 const query = ref('')
 const producerIds = ref<number[]>([])
 const productGroupIds = ref<number[]>([])
-const sortBy = ref<string[]>([])
+const defaultSort = () => props.defaultStockSort ? ['stock_desc'] : []
+const sortBy = ref<string[]>(defaultSort())
 const page = ref(0)
 const size = ref(20)
 const total = ref(0)
@@ -408,7 +409,7 @@ function resetSelectorState() {
   query.value = ''
   producerIds.value = []
   productGroupIds.value = []
-  sortBy.value = []
+  sortBy.value = defaultSort()
   page.value = 0
   size.value = 20
   total.value = 0
@@ -431,7 +432,7 @@ async function resetFilters() {
   query.value = ''
   producerIds.value = []
   productGroupIds.value = []
-  sortBy.value = []
+  sortBy.value = defaultSort()
   page.value = 0
   selectedProductId.value = undefined
   queueMicrotask(async () => {

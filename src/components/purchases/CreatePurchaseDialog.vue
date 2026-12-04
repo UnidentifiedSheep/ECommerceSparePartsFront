@@ -40,14 +40,6 @@
             <span>{{ t('purchases.products') }}</span>
             <strong>{{ totalItemCount }}</strong>
           </div>
-          <div>
-            <span>{{ t('purchases.paid') }}</span>
-            <strong>{{ formatCurrency(form.payedSum ?? 0, selectedCurrency?.currencySign) }}</strong>
-          </div>
-          <div>
-            <span>{{ t('purchases.remaining') }}</span>
-            <strong>{{ formatCurrency(remainingPayment, selectedCurrency?.currencySign) }}</strong>
-          </div>
         </div>
 
         <div class="summary-steps">
@@ -73,14 +65,6 @@
           </div>
 
           <div class="form-grid">
-            <el-form-item :label="t('purchases.supplier')" class="span-4">
-              <OrganizationSelector
-                v-model="form.supplier"
-                :placeholder="t('purchases.selectSupplier')"
-                :clearable="false"
-              />
-            </el-form-item>
-
             <el-form-item :label="t('purchases.arrivalStorage')" class="span-4">
               <el-select v-model="form.storageCode" filterable class="w-full" :placeholder="t('purchases.selectStorage')">
                 <el-option
@@ -90,6 +74,14 @@
                   :value="storage.code"
                 />
               </el-select>
+            </el-form-item>
+
+            <el-form-item :label="t('purchases.supplier')" class="span-4">
+              <OrganizationSelector
+                v-model="form.supplier"
+                :placeholder="t('purchases.selectSupplier')"
+                :clearable="false"
+              />
             </el-form-item>
 
             <el-form-item :label="t('purchases.purchaseDate')" class="span-4">
@@ -110,10 +102,6 @@
                   :value="currency.id"
                 />
               </el-select>
-            </el-form-item>
-
-            <el-form-item :label="t('purchases.paid')" class="span-4">
-              <el-input-number v-model="form.payedSum" :min="0" :precision="2" :controls="false" class="w-full" />
             </el-form-item>
 
             <el-form-item :label="t('common.labels.comment')" class="span-12">
@@ -189,14 +177,23 @@
         </div>
         <div class="footer-actions">
           <el-button size="large" :disabled="isSaving" @click="closeGuard.requestClose">{{ t('common.actions.cancel') }}</el-button>
-          <el-button size="large" type="primary" :disabled="!canSave || jsonImportOpen" :loading="isSaving" @click="save">
+          <el-button size="large" type="primary" :disabled="!canSave || !selectedCurrency || jsonImportOpen" :loading="isSaving" @click="paymentOpen = true">
             {{ t('purchases.create') }}
           </el-button>
         </div>
       </div>
     </template>
 
-    <ProductSelectorDialog v-model="productSelectorOpen" @select="addProduct" @closed="lineNavigation.focusPending" />
+    <DocumentPaymentDialog
+      v-if="selectedCurrency"
+      v-model="paymentOpen"
+      kind="purchase"
+      :total="createPurchaseTotal"
+      :currency="selectedCurrency"
+      :can-submit="canSave"
+      :save="save"
+    />
+    <ProductSelectorDialog v-model="productSelectorOpen" :storage-code="form.storageCode" default-stock-sort @select="addProduct" @closed="lineNavigation.focusPending" />
     <PurchaseJsonImportDialog v-model="jsonImportOpen" :storage-code="form.storageCode" :currency="selectedCurrency" @import="addImportedItems" />
   </el-dialog>
 </template>
@@ -206,6 +203,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useDocumentLineNavigation } from '@/composables/useDocumentLineNavigation'
 import { Check, Close, Delete, MoreFilled, Plus } from '@element-plus/icons-vue'
 import { ElNotification } from 'element-plus'
+import DocumentPaymentDialog from '@/components/common/DocumentPaymentDialog.vue'
 import ProductSelectorDialog from '@/components/selectors/ProductSelectorDialog.vue'
 import PurchaseJsonImportDialog from '@/components/purchases/PurchaseJsonImportDialog.vue'
 import OrganizationSelector from '@/components/selectors/OrganizationSelector.vue'
@@ -246,6 +244,7 @@ const lineNavigation = useDocumentLineNavigation(() => productSelectorOpen.value
 const lineNavigationRoot = lineNavigation.root
 const jsonImportOpen = ref(false)
 const isSaving = ref(false)
+const paymentOpen = ref(false)
 
 const form = reactive({
   supplier: undefined as OrganizationSelection | undefined,
@@ -253,7 +252,6 @@ const form = reactive({
   storageCode: undefined as string | undefined,
   purchaseDate: toLocalDateTimeInputValue(new Date()),
   comment: '',
-  payedSum: undefined as number | undefined,
   items: [] as CreatePurchaseItemForm[],
 })
 
@@ -267,10 +265,6 @@ const createPurchaseTotal = computed(() => (
 
 const totalItemCount = computed(() => (
   form.items.reduce((sum, item) => sum + item.count, 0)
-))
-
-const remainingPayment = computed(() => (
-  Math.max(createPurchaseTotal.value - (form.payedSum ?? 0), 0)
 ))
 
 const completionSteps = computed(() => [
@@ -307,7 +301,6 @@ function resetForm() {
   form.storageCode = props.storages.length === 1 ? props.storages[0]!.code : undefined
   form.purchaseDate = toLocalDateTimeInputValue(new Date())
   form.comment = ''
-  form.payedSum = undefined
   form.items = []
 }
 
@@ -329,7 +322,7 @@ function formatCurrency(value: number, sign?: string) {
   return `${value.toLocaleString(locale.value)} ${sign ?? ''}`.trim()
 }
 
-async function save() {
+async function save(payedSum: number | null) {
   if (isSaving.value || !canSave.value || !form.supplier?.member || !form.currencyId || !form.storageCode) return
 
   isSaving.value = true
@@ -347,7 +340,7 @@ async function save() {
         comment: item.comment.trim() || null,
       })),
       comment: form.comment.trim() || null,
-      payedSum: form.payedSum ?? null,
+      payedSum,
     })
 
     ElNotification({
@@ -364,6 +357,7 @@ async function save() {
 }
 
 watch(isOpen, (open) => {
+  if (!open) paymentOpen.value = false
   if (open) resetForm()
 })
 

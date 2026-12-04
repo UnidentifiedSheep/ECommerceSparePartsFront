@@ -61,6 +61,15 @@ const messages: Record<AppLocale, MessageTree> = {
       name: 'SpareParts Admin',
       subtitle: 'Панель администратора',
     },
+    documentPayment: {
+      sale: 'Оплата продажи',
+      purchase: 'Оплата закупки',
+      total: 'Сумма документа',
+      amount: 'Сумма оплаты',
+      pay: 'Оплатить',
+      withoutPayment: 'Сохранить без оплаты',
+      error: 'Не удалось сохранить документ.',
+    },
     common: {
       live: {
         unavailable: 'Автообновление недоступно',
@@ -2309,6 +2318,15 @@ const messages: Record<AppLocale, MessageTree> = {
       name: 'SpareParts Admin',
       subtitle: 'Admin panel',
     },
+    documentPayment: {
+      sale: 'Sale payment',
+      purchase: 'Purchase payment',
+      total: 'Document total',
+      amount: 'Payment amount',
+      pay: 'Pay',
+      withoutPayment: 'Save without payment',
+      error: 'Could not save the document.',
+    },
     common: {
       live: {
         unavailable: 'Live updates are unavailable',
@@ -4556,6 +4574,15 @@ const messages: Record<AppLocale, MessageTree> = {
     app: {
       name: 'SpareParts Admin',
       subtitle: 'Yönetim paneli',
+    },
+    documentPayment: {
+      sale: 'Satış ödemesi',
+      purchase: 'Satın alma ödemesi',
+      total: 'Belge toplamı',
+      amount: 'Ödeme tutarı',
+      pay: 'Öde',
+      withoutPayment: 'Ödemeden kaydet',
+      error: 'Belge kaydedilemedi.',
     },
     common: {
       live: {
