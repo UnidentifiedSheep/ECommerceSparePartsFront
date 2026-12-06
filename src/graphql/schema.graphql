@@ -1274,7 +1274,14 @@ enum ProductLinkageType {
   FULL_RIGHT_TO_LEFT_CROSS
 }
 
+input MergeProductsInput {
+  sourceId: Int!
+  targetId: Int!
+  notify: Boolean!
+}
+
 type ProductMutations {
+  merge(input: MergeProductsInput!): Job! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
   create(products: [CreateProductInput!]!): [Product!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
   patch(productId: Int!, input: PatchProductInput!): Product! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
   delete(input: DeleteProductInput!): Boolean! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")

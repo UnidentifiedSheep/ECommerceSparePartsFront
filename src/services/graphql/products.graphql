@@ -273,3 +273,7 @@ query StorageContentsSearch($input: StorageContentsSearchInput!) {
     }
   }
 }
+
+mutation MergeProducts($input: MergeProductsInput!) {
+  products { merge(input: $input) { ...JobFields } }
+}
