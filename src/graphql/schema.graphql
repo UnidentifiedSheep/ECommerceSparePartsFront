@@ -1309,8 +1309,43 @@ input ProductOffersInput {
 type ProductQueries {
   byId(id: Int!): Product @authorize(policy: "GraphQL.Permission.All") @lookup @cost(weight: "10")
   byIds(ids: [Int!]!): [Product!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
+  mergePreview(sourceId: Int!, targetId: Int!): ProductMergePreview! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
   byEan(input: ProductsByEanInput!): [Product!]! @authorize(policy: "GraphQL.Permission.All") @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
   resolve(references: [ProductReferenceInput!]!): [ResolvedProductReference!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
+}
+
+type ProductMergePreview {
+  product: ProductMergeResult!
+  warnings: [ProductMergeWarning!]!
+  affectedRows: [ProductMergeAffectedRows!]!
+}
+
+type ProductMergeResult {
+  id: Int!
+  sku: String!
+  name: String!
+  description: String
+  indicator: String
+  packingUnit: Int
+  images: [String!]!
+  eans: [String!]!
+  producer: Producer!
+  group: ProductGroup
+  size: ProductSize
+  weight: ProductWeight
+  pair: Product
+  characteristics: [ProductCharacteristic!]!
+}
+
+type ProductMergeWarning {
+  key: String!
+  message: String!
+}
+
+type ProductMergeAffectedRows {
+  participant: String!
+  label: String!
+  count: Int!
 }
 
 input ProductReferenceInput {

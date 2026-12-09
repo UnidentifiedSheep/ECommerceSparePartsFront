@@ -274,6 +274,24 @@ query StorageContentsSearch($input: StorageContentsSearchInput!) {
   }
 }
 
+query ProductMergePreview($sourceId: Int!, $targetId: Int!) {
+  products {
+    mergePreview(sourceId: $sourceId, targetId: $targetId) {
+      product {
+        id sku name description indicator packingUnit images eans
+        producer { name }
+        group { name }
+        size { length width height unit }
+        weight { weight unit }
+        pair { sku producer { name } }
+        characteristics { characteristic { id name } value }
+      }
+      warnings { key message }
+      affectedRows { participant label count }
+    }
+  }
+}
+
 mutation MergeProducts($input: MergeProductsInput!) {
   products { merge(input: $input) { ...JobFields } }
 }
