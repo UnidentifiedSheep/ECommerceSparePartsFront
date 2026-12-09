@@ -85,7 +85,7 @@ type JobScheduleQueries { byId(id: UUID!): JobSchedule byIds(ids: [UUID!]!): [Jo
 type JobMutations { create(input: CreateJobInput!): Job! cancel(id: UUID!): Boolean! }
 type JobScheduleMutations { create(input: CreateJobScheduleInput!): JobSchedule! update(input: UpdateJobScheduleInput!): JobSchedule! remove(id: UUID!): Boolean! }
 type JobUpdated { job: Job! }
-input SearchJobsInput { systemNames: [String!]! statuses: [JobStatus!]! kinds: [JobKind!]! = [] rootOnly: Boolean! = true pagination: PaginationInput! sortBy: [JobSortBy!] }
+input SearchJobsInput { systemNames: [String!]! statuses: [JobStatus!]! kinds: [JobKind!] includeSteps: Boolean pagination: PaginationInput! sortBy: [JobSortBy!] }
 input SearchJobSchedulesInput { jobSystemNames: [String!]! nextRunFrom: DateTime nextRunTo: DateTime pagination: PaginationInput! sortBy: [JobScheduleSortBy!] }
 input JobSortBy { field: JobSortField! isDescending: Boolean! argument: String }
 enum JobSortField { ID CREATED_AT UPDATED_AT STATUS }

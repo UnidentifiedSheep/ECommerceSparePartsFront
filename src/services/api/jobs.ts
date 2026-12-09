@@ -233,14 +233,25 @@ export async function getServiceJobs(serviceKey: string, req: GetServiceJobsRequ
   const withWorkflows = req.workflowsAvailable !== false
   const input = {
     pagination: { page: req.page, size: clampPageSize(req.size) },
-    ...(withWorkflows ? { rootOnly: true } : {}),
     systemNames: req.systemNames ?? [],
     statuses: req.statuses?.map(status => status.replace(/([a-z])([A-Z])/g, '$1_$2').toUpperCase() as GqlJobStatus) ?? [],
     sortBy: gqlSort('Job', req.sortBy),
   }
   const query = withWorkflows ? SearchJobsDocument : SearchJobsLegacyDocument
-  const { data } = await operationRequest(graphqlClient.query({ query, variables: { input }, fetchPolicy: 'no-cache' }))
-  return { jobs: data.jobs.search.map(mapJob) }
+  const search = async (searchInput: typeof input) => {
+    const { data } = await operationRequest(graphqlClient.query({ query, variables: { input: searchInput }, fetchPolicy: 'no-cache' }))
+    return { jobs: data.jobs.search.map(mapJob) }
+  }
+  try {
+    return await search(input)
+  } catch (error) {
+    // The first workflow schema required these fields. Retry only when it rejects their absence.
+    const requiresWorkflowFilters = getGraphqlErrors(error).some(({ extensions }) =>
+      extensions?.field === 'SearchJobsInput.kinds' || extensions?.field === 'SearchJobsInput.rootOnly')
+    if (!withWorkflows || !requiresWorkflowFilters) throw error
+    const previousInput = { ...input, kinds: [], rootOnly: true }
+    return search(previousInput)
+  }
 }
 
 export async function getServiceJobWorkflow(serviceKey: string, jobId: string): Promise<JobWorkflowModel> {

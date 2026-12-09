@@ -25,7 +25,7 @@ describe('GraphQL job contracts', () => {
   it('sends zero-based paging, enum status filters and typed job sorting', async () => {
     vi.mocked(graphqlClient.query).mockResolvedValueOnce({ data: { jobs: { search: [job] } } } as never)
     const result = await getServiceJobs('main', { page: 2, size: 500, statuses: ['CancellationRequested'], systemNames: ['Test'], sortBy: ['-createdAt'] })
-    expect(vi.mocked(graphqlClient.query).mock.calls[0]![0].variables).toEqual({ input: { rootOnly: true, pagination: { page: 2, size: 100 }, statuses: ['CANCELLATION_REQUESTED'], systemNames: ['Test'], sortBy: [{ field: 'CREATED_AT', isDescending: true }] } })
+    expect(vi.mocked(graphqlClient.query).mock.calls[0]![0].variables).toEqual({ input: { pagination: { page: 2, size: 100 }, statuses: ['CANCELLATION_REQUESTED'], systemNames: ['Test'], sortBy: [{ field: 'CREATED_AT', isDescending: true }] } })
     expect(result.jobs[0]?.status).toBe('CancellationRequested')
   })
   it('uses the old list operations only when the workflow contract is unavailable', async () => {
@@ -38,7 +38,15 @@ describe('GraphQL job contracts', () => {
     expect(vi.mocked(graphqlClient.query).mock.calls[1]![0].query).toBe(AvailableJobsLegacyDocument)
     await getServiceJobs('main', { page: 0, size: 20, workflowsAvailable: false })
     expect(vi.mocked(graphqlClient.query).mock.calls[2]![0].query).toBe(SearchJobsLegacyDocument)
-    expect(vi.mocked(graphqlClient.query).mock.calls[2]![0].variables?.input).not.toHaveProperty('rootOnly')
+    expect(vi.mocked(graphqlClient.query).mock.calls[2]![0].variables?.input).not.toHaveProperty('includeSteps')
+  })
+  it('retries with the required filters on the first workflow schema', async () => {
+    vi.mocked(graphqlClient.query)
+      .mockRejectedValueOnce({ graphQLErrors: [{ message: 'The required input field `kinds` is missing.', extensions: { field: 'SearchJobsInput.kinds' } }] })
+      .mockResolvedValueOnce({ data: { jobs: { search: [job] } } } as never)
+    await getServiceJobs('main', { page: 0, size: 20 })
+    expect(vi.mocked(graphqlClient.query).mock.calls[0]![0].variables?.input).not.toHaveProperty('rootOnly')
+    expect(vi.mocked(graphqlClient.query).mock.calls[1]![0].variables?.input).toMatchObject({ kinds: [], rootOnly: true })
   })
   it('maps workflow definitions and runtime dependencies from GraphQL', async () => {
     const definition = { __typename: 'MultiStepJobInfo', systemName: 'Workflow', name: 'Workflow', description: '', initStateSchema: { version: 1, fields: [] }, steps: [{ key: 'sync', dependsOn: ['import'], info: { name: 'Sync' } }] }

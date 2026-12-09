@@ -828,9 +828,9 @@ export type SearchJobSchedulesInput = {
 };
 
 export type SearchJobsInput = {
-  kinds?: Array<JobKind>;
+  includeSteps?: boolean | null | undefined;
+  kinds?: Array<JobKind> | null | undefined;
   pagination: PaginationInput;
-  rootOnly?: boolean;
   sortBy?: Array<JobSortBy> | null | undefined;
   statuses: Array<JobStatus>;
   systemNames: Array<string>;
