@@ -1,11 +1,13 @@
 <template>
   <el-select-v2
+    ref="selectRef"
     v-model="characteristicId"
     :options="options"
     :loading="loading"
     :placeholder="t('products.details.selectCharacteristic')"
     :popper-class="popperClass"
     :remote-method="search"
+    :debounce="0"
     :disabled="disabled"
     clearable
     filterable
@@ -14,26 +16,47 @@
     @visible-change="onVisibleChange"
   >
     <template #empty>{{ t(loadError ? 'products.filterOptionsLoadError' : 'products.noFilterOptions') }}</template>
-    <template v-if="canRetry" #footer>
-      <el-button link @click="loadMore">{{ t('common.actions.loadMore') }}</el-button>
+    <template v-if="canRetry || canOfferCreation" #footer>
+      <el-button v-if="canRetry" link @click="loadMore">{{ t('common.actions.loadMore') }}</el-button>
+      <el-button
+        v-if="canOfferCreation"
+        :icon="Plus"
+        link
+        type="primary"
+        class="characteristic-create-action"
+        :loading="creating"
+        @mousedown.prevent
+        @click="createFromQuery"
+      >
+        {{ t('products.characteristicsManager.createNamed', { name: activeQuery }) }}
+      </el-button>
     </template>
   </el-select-v2>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
+import { Plus } from '@element-plus/icons-vue'
+import { ElMessage, useFormDisabled, type SelectV2Instance } from 'element-plus'
+import { usePermissions } from '@/composables/usePermissions.ts'
 import { useSelectInfiniteScroll } from '@/composables/useSelectInfiniteScroll.ts'
-import { getCharacteristicsByIdsGraphql, searchCharacteristicsGraphql, type Characteristic } from '@/services/graphql/products.ts'
+import { getCharacteristicsByIdsGraphql, searchCharacteristicsGraphql, upsertCharacteristicGraphql, type Characteristic } from '@/services/graphql/products.ts'
 import { useI18n } from '@/i18n'
 
-const props = defineProps<{ disabled?: boolean; selectedName?: string }>()
+const props = withDefaults(defineProps<{ disabled?: boolean; selectedName?: string; allowCreate?: boolean }>(), {
+  disabled: undefined,
+})
 const characteristicId = defineModel<number | undefined>()
 const { t } = useI18n()
+const { hasPermission } = usePermissions()
+const isDisabled = useFormDisabled()
+const selectRef = ref<SelectV2Instance>()
 const pageSize = 50
 const items = ref<Characteristic[]>([])
 const knownNames = ref<Record<number, string>>({})
 const loading = ref(false)
+const creating = ref(false)
 const loadError = ref(false)
 const hasMore = ref(true)
 const nextPage = ref(0)
@@ -41,6 +64,13 @@ const activeQuery = ref('')
 const popperClass = `characteristic-select-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
 let requestId = 0
 const { attach, detach } = useSelectInfiniteScroll(popperClass, loadMore)
+
+const canOfferCreation = computed(() => {
+  const name = activeQuery.value
+  return props.allowCreate && !isDisabled.value && hasPermission('ARTICLES_DETAILS_EDIT')
+    && name.length > 0 && name.length <= 128 && !loading.value && !loadError.value && !hasMore.value
+    && !items.value.some((item) => item.name.trim().toLowerCase() === name.toLowerCase())
+})
 
 const options = computed(() => {
   const values = new Map<number, { value: number; label: string }>()
@@ -98,6 +128,29 @@ function onVisibleChange(open: boolean) {
   }
 }
 
+async function createFromQuery() {
+  if (!canOfferCreation.value || creating.value) return
+  const name = activeQuery.value
+  const previousSelection = characteristicId.value
+  creating.value = true
+  try {
+    const characteristic = await upsertCharacteristicGraphql({ name })
+    knownNames.value = { ...knownNames.value, [characteristic.id]: characteristic.name }
+    if (activeQuery.value === name && characteristicId.value === previousSelection) {
+      items.value = [...items.value, characteristic]
+      await nextTick()
+      characteristicId.value = characteristic.id
+      await nextTick()
+      selectRef.value?.blur()
+    }
+    ElMessage.success(t('products.characteristicsManager.saved'))
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : t('products.characteristicsManager.saveError'))
+  } finally {
+    creating.value = false
+  }
+}
+
 const canRetry = computed(() => loadError.value && items.value.length > 0)
 watch(characteristicId, async (id) => {
   if (id === undefined || props.selectedName || knownNames.value[id]) return
@@ -109,3 +162,8 @@ watch(characteristicId, async (id) => {
   }
 }, { immediate: true })
 </script>
+
+<style scoped>
+.characteristic-create-action { max-width: 100%; height: auto; padding: 6px 0; text-align: left; }
+.characteristic-create-action :deep(span) { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+</style>

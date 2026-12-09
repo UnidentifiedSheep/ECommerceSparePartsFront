@@ -2,7 +2,7 @@
   <el-dialog v-model="isOpen" :before-close="draftGuard0.beforeClose" :title="dialogTitle" width="520">
     <el-form label-position="top">
       <el-form-item :label="t('products.characteristic')">
-        <CharacteristicSelector v-model="form.characteristicId" :selected-name="item?.name" :disabled="Boolean(item)" />
+        <CharacteristicSelector v-model="form.characteristicId" :selected-name="item?.name" :disabled="Boolean(item)" allow-create />
       </el-form-item>
       <el-form-item :label="t('common.labels.value')">
         <el-input

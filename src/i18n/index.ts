@@ -1320,6 +1320,7 @@ const messages: Record<AppLocale, MessageTree> = {
       characteristic: 'Характеристика',
       characteristicsManager: {
         title: 'Характеристики', search: 'Поиск характеристики', empty: 'Характеристики не найдены',
+        createNamed: 'Создать характеристику «{name}»',
         saved: 'Характеристика сохранена', saveError: 'Не удалось сохранить характеристику',
         deleted: 'Характеристика удалена', deleteError: 'Не удалось удалить характеристику',
         deleteConfirm: 'Удалить характеристику «{name}»?',
@@ -3598,6 +3599,7 @@ const messages: Record<AppLocale, MessageTree> = {
       characteristic: 'Characteristic',
       characteristicsManager: {
         title: 'Characteristics', search: 'Search characteristics', empty: 'No characteristics found',
+        createNamed: 'Create characteristic “{name}”',
         saved: 'Characteristic saved', saveError: 'Could not save characteristic',
         deleted: 'Characteristic deleted', deleteError: 'Could not delete characteristic',
         deleteConfirm: 'Delete characteristic “{name}”?',
@@ -5876,6 +5878,7 @@ const messages: Record<AppLocale, MessageTree> = {
       characteristic: 'Özellik',
       characteristicsManager: {
         title: 'Özellikler', search: 'Özellik ara', empty: 'Özellik bulunamadı',
+        createNamed: '“{name}” özelliğini oluştur',
         saved: 'Özellik kaydedildi', saveError: 'Özellik kaydedilemedi',
         deleted: 'Özellik silindi', deleteError: 'Özellik silinemedi',
         deleteConfirm: '“{name}” özelliği silinsin mi?',
