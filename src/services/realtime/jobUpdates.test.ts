@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { subscribeGraphql } from '@/services/graphql/subscriptions'
+import { JobWorkflowUpdatedDocument } from '@/graphql/generated/graphql'
 import { startJobUpdates } from './jobUpdates'
 vi.mock('@/services/graphql/subscriptions', () => ({ subscribeGraphql: vi.fn(() => vi.fn()) }))
 vi.mock('@/services/graphql/client', () => ({ graphqlClient: { query: vi.fn() } }))
@@ -18,5 +19,21 @@ describe('GraphQL job updates', () => {
     const stop = vi.mocked(subscribeGraphql).mock.results[0]!.value
     await lease.stop()
     expect(stop).toHaveBeenCalledOnce()
+  })
+  it('passes a child update and the parent summary through the same subscription', async () => {
+    vi.mocked(subscribeGraphql).mockClear()
+    const callback = vi.fn()
+    await startJobUpdates('main', callback, undefined, undefined, true)
+    const [document, , callbacks] = vi.mocked(subscribeGraphql).mock.calls[0]!
+    const stepsSummary = { total: 3, succeeded: 1, failed: 1, cancelled: 0 }
+    callbacks.next({ onJobUpdated: { job: {
+      __typename: 'SingleRunJob', id: 'step', isStep: true,
+      multiStepJob: { id: 'parent', stepsSummary }, status: 'FAILED',
+    } } } as never)
+    expect(document).toBe(JobWorkflowUpdatedDocument)
+    expect(callback).toHaveBeenCalledWith(expect.objectContaining({
+      jobId: 'step', status: 'Failed', parentSummary: stepsSummary,
+      job: expect.objectContaining({ multiStepJobId: 'parent' }),
+    }))
   })
 })

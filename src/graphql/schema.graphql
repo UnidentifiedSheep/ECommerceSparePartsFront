@@ -4,12 +4,16 @@ schema {
   subscription: Subscription
 }
 
-type JobInfo { systemName: String! name: String! description: String! initStateSchema: ObjectSchema! }
-type Job {
+interface JobInfo { systemName: String! name: String! description: String! initStateSchema: ObjectSchema! }
+type SingleRunJobInfo implements JobInfo { systemName: String! name: String! description: String! initStateSchema: ObjectSchema! }
+type MultiStepJobInfo implements JobInfo { systemName: String! name: String! description: String! initStateSchema: ObjectSchema! steps: [JobStepInfo!]! }
+type JobStepInfo { key: String! maxAttempts: Int dependsOn: [String!]! info: JobInfo! }
+interface Job {
   id: UUID!
   isStep: Boolean!
-  multiStepJob: Job
+  multiStepJob: MultiStepJob
   stepKey: String
+  dependsOn: [String!]!
   inputInitialized: Boolean!
   info: JobInfo
   status: JobStatus!
@@ -22,6 +26,46 @@ type Job {
   createdBy: User
   state: JobState!
 }
+type SingleRunJob implements Job {
+  id: UUID!
+  isStep: Boolean!
+  multiStepJob: MultiStepJob
+  stepKey: String
+  dependsOn: [String!]!
+  inputInitialized: Boolean!
+  info: JobInfo
+  status: JobStatus!
+  attempts: Int!
+  maxAttempts: Int!
+  errorMessage: String
+  lockedAt: DateTime
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  createdBy: User
+  state: JobState!
+}
+type MultiStepJob implements Job {
+  id: UUID!
+  isStep: Boolean!
+  multiStepJob: MultiStepJob
+  stepKey: String
+  dependsOn: [String!]!
+  inputInitialized: Boolean!
+  info: JobInfo
+  status: JobStatus!
+  attempts: Int!
+  maxAttempts: Int!
+  errorMessage: String
+  lockedAt: DateTime
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  createdBy: User
+  state: JobState!
+  steps: [Job!]!
+  stepsSummary: JobStepsSummary!
+}
+type JobStepsSummary { total: Int! blocked: Int! pending: Int! running: Int! succeeded: Int! failed: Int! cancelled: Int! }
+enum JobKind { SINGLE_RUN MULTI_STEP }
 type JobState { state: String! inputInitialized: Boolean! output: String }
 type JobSchedule {
   id: UUID!
@@ -41,7 +85,7 @@ type JobScheduleQueries { byId(id: UUID!): JobSchedule byIds(ids: [UUID!]!): [Jo
 type JobMutations { create(input: CreateJobInput!): Job! cancel(id: UUID!): Boolean! }
 type JobScheduleMutations { create(input: CreateJobScheduleInput!): JobSchedule! update(input: UpdateJobScheduleInput!): JobSchedule! remove(id: UUID!): Boolean! }
 type JobUpdated { job: Job! }
-input SearchJobsInput { systemNames: [String!]! statuses: [JobStatus!]! pagination: PaginationInput! sortBy: [JobSortBy!] }
+input SearchJobsInput { systemNames: [String!]! statuses: [JobStatus!]! kinds: [JobKind!]! = [] rootOnly: Boolean! = true pagination: PaginationInput! sortBy: [JobSortBy!] }
 input SearchJobSchedulesInput { jobSystemNames: [String!]! nextRunFrom: DateTime nextRunTo: DateTime pagination: PaginationInput! sortBy: [JobScheduleSortBy!] }
 input JobSortBy { field: JobSortField! isDescending: Boolean! argument: String }
 enum JobSortField { ID CREATED_AT UPDATED_AT STATUS }

@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { graphqlClient } from '@/services/graphql/client'
-import { getGatewayJobs, getServiceJobs, getServiceJob, getServiceJobState, createServiceJob, cancelServiceJob, getServiceJobSchedules, createServiceJobSchedule, updateServiceJobSchedule, deleteServiceJobSchedule, patchField, mapJob } from './jobs'
+import { AvailableJobsLegacyDocument, SearchJobsLegacyDocument } from '@/graphql/generated/graphql'
+import { getGatewayJobs, getServiceJobs, getServiceJob, getServiceJobWorkflow, getServiceJobState, createServiceJob, cancelServiceJob, getServiceJobSchedules, createServiceJobSchedule, updateServiceJobSchedule, deleteServiceJobSchedule, patchField, mapJob } from './jobs'
 vi.mock('@/services/graphql/client', () => ({ graphqlClient: { query: vi.fn(), mutate: vi.fn() } }))
 vi.mock('./api', () => ({ default: { get: vi.fn() }, clampPageSize: (size: number) => Math.min(100, Math.max(1, size)) }))
 vi.mock('@/i18n', () => ({ t: (key: string) => key, getAcceptLanguage: () => 'ru' }))
-const job = { id: 'job-1', isStep: true, stepKey: 'step', inputInitialized: true, multiStepJob: { id: 'parent' }, info: { systemName: 'Test', name: 'Task', description: '' }, status: 'CANCELLATION_REQUESTED' as const, attempts: 2, maxAttempts: 3, errorMessage: null, lockedAt: null, createdAt: '2026-11-23T00:00:00Z', updatedAt: '2026-11-23T00:00:00Z', createdBy: { id: 'user' } }
+const job = { __typename: 'SingleRunJob' as const, id: 'job-1', isStep: true, stepKey: 'step', inputInitialized: true, multiStepJob: { id: 'parent' }, info: { systemName: 'Test', name: 'Task', description: '' }, status: 'CANCELLATION_REQUESTED' as const, attempts: 2, maxAttempts: 3, errorMessage: null, lockedAt: null, createdAt: '2026-11-23T00:00:00Z', updatedAt: '2026-11-23T00:00:00Z', createdBy: { id: 'user' } }
 const schedule = { id: 'schedule', name: 'Schedule', description: null, jobInfo: { systemName: 'Test', name: 'Task' }, inputState: '{}', maxAttempts: 3, cron: '0 3 * * 0', localizedCron: 'Weekly', lastQueuedAt: null, nextRunAt: null, enabled: true }
 beforeEach(() => vi.resetAllMocks())
 describe('GraphQL job contracts', () => {
@@ -24,8 +25,33 @@ describe('GraphQL job contracts', () => {
   it('sends zero-based paging, enum status filters and typed job sorting', async () => {
     vi.mocked(graphqlClient.query).mockResolvedValueOnce({ data: { jobs: { search: [job] } } } as never)
     const result = await getServiceJobs('main', { page: 2, size: 500, statuses: ['CancellationRequested'], systemNames: ['Test'], sortBy: ['-createdAt'] })
-    expect(vi.mocked(graphqlClient.query).mock.calls[0]![0].variables).toEqual({ input: { pagination: { page: 2, size: 100 }, statuses: ['CANCELLATION_REQUESTED'], systemNames: ['Test'], sortBy: [{ field: 'CREATED_AT', isDescending: true }] } })
+    expect(vi.mocked(graphqlClient.query).mock.calls[0]![0].variables).toEqual({ input: { rootOnly: true, pagination: { page: 2, size: 100 }, statuses: ['CANCELLATION_REQUESTED'], systemNames: ['Test'], sortBy: [{ field: 'CREATED_AT', isDescending: true }] } })
     expect(result.jobs[0]?.status).toBe('CancellationRequested')
+  })
+  it('uses the old list operations only when the workflow contract is unavailable', async () => {
+    vi.mocked(graphqlClient.query)
+      .mockRejectedValueOnce({ graphQLErrors: [{ message: 'Unknown type', extensions: { typeCondition: 'MultiStepJobInfo' } }] })
+      .mockResolvedValueOnce({ data: { jobs: { available: [] } } } as never)
+      .mockResolvedValueOnce({ data: { jobs: { search: [job] } } } as never)
+    const response = await getGatewayJobs()
+    expect(response.services.main?.workflowsAvailable).toBe(false)
+    expect(vi.mocked(graphqlClient.query).mock.calls[1]![0].query).toBe(AvailableJobsLegacyDocument)
+    await getServiceJobs('main', { page: 0, size: 20, workflowsAvailable: false })
+    expect(vi.mocked(graphqlClient.query).mock.calls[2]![0].query).toBe(SearchJobsLegacyDocument)
+    expect(vi.mocked(graphqlClient.query).mock.calls[2]![0].variables?.input).not.toHaveProperty('rootOnly')
+  })
+  it('maps workflow definitions and runtime dependencies from GraphQL', async () => {
+    const definition = { __typename: 'MultiStepJobInfo', systemName: 'Workflow', name: 'Workflow', description: '', initStateSchema: { version: 1, fields: [] }, steps: [{ key: 'sync', dependsOn: ['import'], info: { name: 'Sync' } }] }
+    const summary = { total: 1, succeeded: 0, failed: 0, cancelled: 0 }
+    const workflow = { ...job, __typename: 'MultiStepJob', id: 'parent', isStep: false, multiStepJob: null, stepsSummary: summary, steps: [{ ...job, dependsOn: ['import'] }] }
+    vi.mocked(graphqlClient.query)
+      .mockResolvedValueOnce({ data: { jobs: { available: [definition] } } } as never)
+      .mockResolvedValueOnce({ data: { jobs: { byId: workflow } } } as never)
+    expect((await getGatewayJobs()).services.main?.jobs[0]?.steps).toEqual([{ key: 'sync', dependsOn: ['import'], name: 'Sync' }])
+    expect(await getServiceJobWorkflow('main', 'parent')).toMatchObject({
+      job: { isWorkflow: true, stepsSummary: summary },
+      steps: [{ isWorkflow: false, multiStepJobId: 'parent', dependsOn: ['import'] }],
+    })
   })
   it('reads an individual job and its initialized state/output and handles a deleted job', async () => {
     vi.mocked(graphqlClient.query).mockResolvedValueOnce({ data: { jobs: { byId: job } } } as never)
