@@ -221,6 +221,7 @@
       :key="product.id"
       v-model="mergeDialogOpen"
       :source="product"
+      :include-eans="canViewEans"
       @queued="trackMerge"
     />
     <ProductSelectorDialog v-model="pairSelectorOpen" @select="handlePairSelected" />

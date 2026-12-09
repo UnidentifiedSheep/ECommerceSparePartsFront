@@ -2,52 +2,48 @@
   <el-dialog
     v-model="open"
     :title="t('products.merge.action')"
-    width="min(600px, calc(100vw - 24px))"
+    width="min(940px, calc(100vw - 24px))"
+    top="min(7vh, 60px)"
     append-to-body
     :show-close="!busy"
     :close-on-press-escape="!busy && !pickerOpen"
     :close-on-click-modal="false"
   >
     <div class="merge-form">
-      <el-alert type="error" show-icon :closable="false" :title="t('products.merge.irreversible')" />
-      <dl class="merge-products">
-        <dt>{{ t('products.merge.source') }}</dt>
-        <dd><strong>{{ source.sku }} · {{ source.producerName }}</strong><div>{{ source.name }}</div></dd>
-        <dt>{{ t('products.merge.target') }}</dt>
-        <dd>
-          <template v-if="target">
-            <strong>{{ target.sku }} · {{ target.producerName }}</strong><div>{{ target.name }}</div>
-          </template>
-          <el-button :disabled="busy" @click="pickerOpen = true">{{ t('products.merge.selectTarget') }}</el-button>
-        </dd>
-      </dl>
+      <div class="merge-products">
+        <div class="merge-product">
+          <el-image v-if="source.images[0]" :src="source.images[0]" alt="" fit="contain" class="merge-product-photo" />
+          <div class="merge-product-copy">
+            <el-tag type="info" size="small">{{ t('products.merge.source') }}</el-tag>
+            <strong>{{ source.sku }} · {{ source.producerName }}</strong>
+          </div>
+        </div>
+        <el-icon class="merge-direction" aria-hidden="true"><Right /></el-icon>
+        <div class="merge-product">
+          <el-image v-if="targetSnapshot?.images[0]" :src="targetSnapshot.images[0]" alt="" fit="contain" class="merge-product-photo" />
+          <div v-if="target" class="merge-product-copy">
+            <el-tag type="success" size="small">{{ t('products.merge.target') }}</el-tag>
+            <strong>{{ target.sku }} · {{ target.producerName }}</strong>
+          </div>
+          <el-button :disabled="busy" link type="primary" @click="pickerOpen = true">
+            {{ t(target ? 'products.merge.changeTarget' : 'products.merge.selectTarget') }}
+          </el-button>
+        </div>
+      </div>
       <p v-if="previewLoading" role="status" class="merge-preview-status">{{ t('products.merge.previewLoading') }}</p>
       <div v-else-if="previewError" class="merge-preview-error">
         <el-alert :title="previewError" type="error" :closable="false" />
-        <el-button :disabled="busy" @click="previewAttempt++">{{ t('common.actions.retry') }}</el-button>
+        <el-button :disabled="busy" @click="previewAttempt++">{{ t('common.loadError.retry') }}</el-button>
       </div>
-      <section v-else-if="preview" class="merge-preview">
-        <h3>{{ t('products.merge.previewTitle') }}</h3>
-        <div>
-          <strong>{{ preview.product.sku }} · {{ preview.product.producer.name }}</strong>
-          <div>{{ preview.product.name }}</div>
-        </div>
-        <details v-if="productDetails.length">
-          <summary>{{ t('products.merge.previewDetails') }}</summary>
-          <dl class="merge-preview-values">
-            <template v-for="(field, index) in productDetails" :key="index">
-              <dt>{{ field.label }}</dt>
-              <dd>{{ field.value }}</dd>
-            </template>
-          </dl>
-        </details>
-        <div v-if="preview.affectedRows.length">
-          <h4>{{ t('products.merge.affectedRows') }}</h4>
-          <dl class="merge-preview-values">
-            <template v-for="row in preview.affectedRows" :key="row.participant">
+      <template v-else-if="preview && targetSnapshot">
+        <ProductMergePreviewCard :product="preview.product" :target="targetSnapshot" :source="source" />
+        <div v-if="affectedRows.length" class="merge-affected">
+          <h3>{{ t('products.merge.affectedRows') }}</h3>
+          <dl>
+            <div v-for="row in affectedRows" :key="row.participant">
               <dt>{{ row.label }}</dt>
-              <dd>{{ formatNumber(row.count) }}</dd>
-            </template>
+              <dd>{{ numberFormatter.format(row.count) }}</dd>
+            </div>
           </dl>
         </div>
         <el-alert
@@ -58,15 +54,22 @@
           show-icon
           :closable="false"
         />
-      </section>
-      <el-checkbox v-model="notify" :disabled="busy">{{ t('products.merge.notify') }}</el-checkbox>
+      </template>
+    </div>
+    <div class="merge-confirmation-notices">
+      <el-alert type="error" show-icon :closable="false" :title="t('products.merge.irreversible')" />
       <el-alert v-if="error" :title="error" type="error" :closable="false" />
     </div>
     <template #footer>
-      <el-button :disabled="busy" @click="open = false">{{ t('common.actions.cancel') }}</el-button>
-      <el-button type="danger" :disabled="!canMerge" :loading="busy" @click="merge">
-        {{ t('products.merge.confirm') }}
-      </el-button>
+      <div class="merge-footer">
+        <el-checkbox v-model="notify" :disabled="busy">{{ t('products.merge.notify') }}</el-checkbox>
+        <div class="merge-actions">
+          <el-button :disabled="busy" @click="open = false">{{ t('common.actions.cancel') }}</el-button>
+          <el-button type="danger" :disabled="!canMerge" :loading="busy" @click="merge">
+            {{ t('products.merge.confirm') }}
+          </el-button>
+        </div>
+      </div>
     </template>
     <ProductSelectorDialog v-model="pickerOpen" @select="selectTarget" />
   </el-dialog>
@@ -74,6 +77,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { Right } from '@element-plus/icons-vue'
 import { ElNotification } from 'element-plus'
 import { useI18n } from '@/i18n'
 import type { ProductModel } from '@/models/productModel'
@@ -83,10 +87,10 @@ import { MergeProductsDocument, ProductMergePreviewDocument, type ProductMergePr
 import { graphqlClient } from '@/services/graphql/client'
 import { operationRequest } from '@/services/graphql/operationErrors'
 import ProductSelectorDialog from '@/components/selectors/ProductSelectorDialog.vue'
-import { dimensionMeasureUnitLabel, weightMeasureUnitLabel } from '@/utils/measurementUnits'
+import ProductMergePreviewCard from './ProductMergePreviewCard.vue'
 
 const open = defineModel<boolean>({ required: true })
-const props = defineProps<{ source: ProductModel }>()
+const props = defineProps<{ source: ProductModel; includeEans: boolean }>()
 const emit = defineEmits<{ queued: [job: JobModel, sourceId: number, targetId: number] }>()
 const { locale, t } = useI18n()
 const target = ref<ProductSearchModel>()
@@ -94,37 +98,21 @@ const pickerOpen = ref(false)
 const notify = ref(true)
 const busy = ref(false)
 const error = ref('')
-const preview = ref<ProductMergePreviewQuery['products']['mergePreview']>()
+const previewData = ref<ProductMergePreviewQuery['products']>()
+const preview = computed(() => previewData.value?.mergePreview)
+const targetSnapshot = computed(() => previewData.value?.byId)
+const affectedRows = computed(() => preview.value?.affectedRows.filter((row) => row.participant !== 'crosses') ?? [])
 const previewLoading = ref(false)
 const previewError = ref('')
 const previewAttempt = ref(0)
 const canMerge = computed(() => Boolean(preview.value && preview.value.product.id === target.value?.id))
 
-const numberFormatter = computed(() => new Intl.NumberFormat(locale.value, { maximumFractionDigits: 6 }))
-const formatNumber = (value: number) => numberFormatter.value.format(value)
-const productDetails = computed(() => {
-  const product = preview.value?.product
-  if (!product) return []
-
-  const { size, weight, pair } = product
-  return [
-    { label: t('products.merge.description'), value: product.description },
-    { label: t('products.details.indicator'), value: product.indicator },
-    { label: t('products.merge.packingUnit'), value: product.packingUnit == null ? null : formatNumber(product.packingUnit) },
-    { label: t('products.merge.group'), value: product.group?.name },
-    { label: t('products.details.size'), value: size && `${[size.length, size.width, size.height].map(formatNumber).join(' × ')} ${dimensionMeasureUnitLabel(size.unit)}` },
-    { label: t('products.criteria.weight'), value: weight && `${formatNumber(weight.weight)} ${weightMeasureUnitLabel(weight.unit, weight.weight)}` },
-    { label: t('products.details.pairProduct'), value: pair && `${pair.sku} · ${pair.producer.name}` },
-    { label: 'EAN', value: product.eans.join(', ') },
-    { label: t('products.details.images'), value: product.images.length ? formatNumber(product.images.length) : null },
-    ...product.characteristics.map(({ characteristic, value }) => ({ label: characteristic.name, value })),
-  ].filter(({ value }) => value)
-})
+const numberFormatter = computed(() => new Intl.NumberFormat(locale.value))
 
 watch(
-  [open, () => props.source.id, () => target.value?.id, locale, previewAttempt],
-  async ([isOpen, sourceId, targetId], _, onCleanup) => {
-    preview.value = undefined
+  [open, () => props.source.id, () => target.value?.id, () => props.includeEans, locale, previewAttempt],
+  async ([isOpen, sourceId, targetId, includeEans], _, onCleanup) => {
+    previewData.value = undefined
     previewError.value = ''
     error.value = ''
     previewLoading.value = Boolean(isOpen && targetId && targetId !== sourceId)
@@ -135,15 +123,15 @@ watch(
     try {
       const { data } = await operationRequest(graphqlClient.query({
         query: ProductMergePreviewDocument,
-        variables: { sourceId, targetId },
+        variables: { sourceId, targetId, includeEans },
         fetchPolicy: 'no-cache',
         context: { fetchOptions: { signal: request.signal }, queryDeduplication: false },
       }))
       if (request.signal.aborted) return
-      if (data?.products.mergePreview.product.id !== targetId) {
+      if (data?.products.mergePreview.product.id !== targetId || data.products.byId?.id !== targetId) {
         throw new Error(t('products.merge.previewFailed'))
       }
-      preview.value = data.products.mergePreview
+      previewData.value = data.products
     } catch (cause) {
       if (!request.signal.aborted) {
         previewError.value = cause instanceof Error ? cause.message : t('products.merge.previewFailed')
@@ -189,32 +177,69 @@ async function merge() {
 </script>
 
 <style scoped>
-.merge-form, .merge-products { display: grid; gap: 8px; }
-.merge-products { margin: 4px 0; }
-.merge-products dt { color: var(--app-text-muted); }
-.merge-products dd {
-  margin: 0 0 4px;
-  padding: 8px 10px;
-  border: 1px solid var(--app-border);
-  border-radius: 6px;
-  overflow-wrap: anywhere;
-}
-.merge-products dd .el-button:not(:first-child) { margin-top: 6px; }
-.merge-preview {
+.merge-form {
   display: grid;
-  gap: 8px;
-  max-height: min(45vh, 360px);
+  gap: 12px;
+  max-height: 68vh;
+  max-height: 68dvh;
   overflow: auto;
-  padding: 10px;
+  padding: 1px;
+}
+
+.merge-products {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.merge-product {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 58px;
+  padding: 8px 12px;
   border: 1px solid var(--app-border);
-  border-radius: 6px;
+  border-radius: 8px;
+  background: var(--app-surface-tinted);
+}
+
+.merge-product-copy {
+  display: grid;
+  flex: 1;
+  justify-items: start;
+  gap: 3px;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
-.merge-preview h3, .merge-preview h4 { margin: 0; font-weight: 600; }
-.merge-preview summary { cursor: pointer; }
+
+.merge-product-photo { flex: 0 0 42px; height: 40px; }
+.merge-direction { color: var(--app-text-muted); font-size: 19px; }
 .merge-preview-status { margin: 0; color: var(--app-text-muted); }
 .merge-preview-error { display: flex; align-items: flex-start; gap: 8px; }
-.merge-preview-values { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3px 12px; margin: 4px 0 0; }
-.merge-preview-values dt { color: var(--app-text-muted); }
-.merge-preview-values dd { margin: 0; }
+
+.merge-affected {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  padding: 7px 12px;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-surface-tinted);
+}
+
+.merge-affected h3 { margin: 0; font-size: inherit; font-weight: 650; }
+.merge-affected dl { display: flex; flex-wrap: wrap; gap: 3px 12px; margin: 0; }
+.merge-affected dl > div { display: flex; gap: 5px; }
+.merge-affected dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.merge-confirmation-notices { display: grid; gap: 6px; margin-top: 12px; }
+.merge-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.merge-actions { display: flex; margin-inline-start: auto; }
+
+@media (max-width: 600px) {
+  .merge-form { max-height: 58dvh; }
+  .merge-products { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .merge-direction { justify-self: center; transform: rotate(90deg); }
+}
 </style>
