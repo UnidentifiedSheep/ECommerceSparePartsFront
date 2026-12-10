@@ -33,7 +33,7 @@
         </div>
 
         <div v-loading="loading" class="content-list">
-          <article v-for="row in highlightedContent" :key="row.id" class="content-row">
+          <article v-for="row in content" :key="row.id" class="content-row">
             <div class="product-cell" :title="[row.product.sku, row.product.producerName, row.product.name].filter(Boolean).join(' · ')">
               <div class="product-heading">
                 <RouterLink v-if="row.product.id" :to="{ name: 'product-details', params: { id: row.product.id } }" class="product-link">
@@ -45,7 +45,7 @@
                 <PositionCommentPopover :comment="row.comment" :query="searchQuery" />
               </div>
               <span v-if="row.product.name && row.product.name !== row.product.sku" class="product-meta"><QueryHighlightedText :text="row.product.name" :query="searchQuery" preview /></span>
-              <span v-if="row.commentPreview" class="product-meta product-comment-match"><QueryHighlightedText :text="row.commentPreview" :query="searchQuery" /></span>
+              <QueryHighlightedText v-if="row.comment" :text="row.comment" :query="searchQuery" class="product-meta product-comment-match" preview match-only />
             </div>
             <span class="content-value content-value--count">{{ row.count.toLocaleString(locale) }}</span>
             <span class="content-value" :title="formatCurrency(row.price, purchase.currency.currencySign)">{{ formatCurrency(row.price, purchase.currency.currencySign) }}</span>
@@ -69,25 +69,21 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
 import type { PurchaseContentModel, PurchaseModel } from '@/models/purchaseModel.ts'
 import { formatLocalDateTime } from '@/utils/dateTime.ts'
 import { useI18n } from '@/i18n'
 import OrganizationPartyHoverCard from '@/components/organizations/OrganizationPartyHoverCard.vue'
 import QueryHighlightedText from '@/components/common/QueryHighlightedText.vue'
-import { queryMatchPreview } from '@/utils/queryHighlights'
 import PositionCommentPopover from '@/components/common/PositionCommentPopover.vue'
 
 const { locale, t } = useI18n()
 
-const props = defineProps<{
+defineProps<{
   purchase?: PurchaseModel
   content: PurchaseContentModel[]
   loading: boolean
   searchQuery?: string
 }>()
-
-const highlightedContent = computed(() => props.content.map(row => ({ ...row, commentPreview: queryMatchPreview(row.comment, props.searchQuery, 16) })))
 
 function formatDate(value?: string | null) {
   return formatLocalDateTime(value, t('purchases.noData'))

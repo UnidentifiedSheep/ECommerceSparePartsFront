@@ -1,13 +1,19 @@
 <template>
-  <span><template v-for="(segment, index) in segments" :key="index"><mark v-if="segment.highlighted" class="query-highlight">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template></template></span>
+  <span v-if="segments.length"><template v-for="(segment, index) in segments" :key="index"><mark v-if="segment.highlighted" class="query-highlight">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template></template></span>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { queryMatchPreview, queryTextSegments } from '@/utils/queryHighlights'
+import { queryPreviewSegments, queryTextSegments } from '@/utils/queryHighlights'
 
-const props = defineProps<{ text: string; query?: string; sku?: boolean; preview?: boolean }>()
-const segments = computed(() => queryTextSegments(props.preview ? queryMatchPreview(props.text, props.query, 16) ?? props.text : props.text, props.query, props.sku))
+const props = defineProps<{ text: string; query?: string; sku?: boolean; preview?: boolean; matchOnly?: boolean }>()
+const segments = computed(() => {
+  const segments = props.preview
+    ? queryPreviewSegments(props.text, props.query, props.sku)
+    : queryTextSegments(props.text, props.query, props.sku)
+  if (props.matchOnly && !segments?.some(segment => segment.highlighted)) return []
+  return segments ?? [{ text: props.text, highlighted: false }]
+})
 </script>
 
 <style scoped>
