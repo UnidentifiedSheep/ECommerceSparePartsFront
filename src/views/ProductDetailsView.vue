@@ -41,6 +41,9 @@
                 <el-dropdown-item v-if="canCreateCrosses" command="crosses" :icon="Plus">
                   {{ t('products.addCrosses') }}
                 </el-dropdown-item>
+                <el-dropdown-item v-if="product && canEditProduct" command="merge" :disabled="mergePending">
+                  {{ t('products.merge.action') }}
+                </el-dropdown-item>
                 <el-dropdown-item v-if="product && canDeleteProduct" command="delete" :icon="Delete" divided class="text-red-600" :disabled="product.rowVersion === undefined">
                   {{ t('common.actions.delete') }}
                 </el-dropdown-item>
@@ -213,6 +216,14 @@
       :product-id="product.id"
       :product-label="productLabel"
     />
+    <ProductMergeDialog
+      v-if="product && canEditProduct && mergeDialogOpen"
+      :key="product.id"
+      v-model="mergeDialogOpen"
+      :source="product"
+      :include-eans="canViewEans"
+      @queued="trackMerge"
+    />
     <ProductSelectorDialog v-model="pairSelectorOpen" @select="handlePairSelected" />
     <AddProductStorageContentDialog
       v-if="product"
@@ -257,6 +268,9 @@ import ProductCharacteristicDialog from '@/components/products/ProductCharacteri
 import ProductCharacteristicsPanel from '@/components/products/ProductCharacteristicsPanel.vue'
 import ProductContentDialog from '@/components/products/ProductContentDialog.vue'
 import ProductContentPanel from '@/components/products/ProductContentPanel.vue'
+import ProductMergeDialog from '@/components/products/ProductMergeDialog.vue'
+import { useAnalysisJob } from '@/composables/useAnalysisJob'
+import type { JobModel } from '@/services/api/jobs'
 import ProductCrossesPanel from '@/components/products/ProductCrossesPanel.vue'
 import ProductAlsoBoughtPanel from '@/components/products/ProductAlsoBoughtPanel.vue'
 import ProductSaleHistoryPanel from '@/components/sales/ProductSaleHistoryPanel.vue'
@@ -369,6 +383,29 @@ const editingContentItem = ref<ProductContentModel>()
 const editingCharacteristic = ref<ProductCharacteristicModel>()
 
 const canEditProduct = computed(() => hasPermission('ARTICLES_EDIT'))
+const mergeDialogOpen = ref(false)
+const pendingMerge = ref<{ job: JobModel; sourceId: number; targetId: number }>()
+const canTrackMerge = computed(() => hasPermission('JOBS_GET'))
+const mergeTracker = useAnalysisJob(computed(() => pendingMerge.value?.job), canTrackMerge)
+const mergePending = computed(() => pendingMerge.value?.sourceId === productId.value && !mergeTracker.terminal.value)
+
+function trackMerge(job: JobModel, sourceId: number, targetId: number) {
+  if (canTrackMerge.value && productId.value === sourceId) pendingMerge.value = { job, sourceId, targetId }
+}
+
+watch(mergeTracker.job, async (job) => {
+  const request = pendingMerge.value
+  if (!request || job?.id !== request.job.id || !mergeTracker.terminal.value) return
+  pendingMerge.value = undefined
+  if (productId.value !== request.sourceId || route.name !== 'product-details') return
+  if (job.status === 'Succeeded') {
+    ElNotification({ title: t('products.merge.completed'), type: 'success' })
+    await router.replace({ name: 'product-details', params: { id: request.targetId } })
+  } else {
+    ElNotification({ title: t('products.merge.failed'), message: job.errorMessage || undefined, type: 'error' })
+  }
+})
+
 const canDeleteProduct = computed(() => hasPermission('ARTICLES_DELETE'))
 const canViewEans = computed(() => hasPermission('ARTICLE_EANS_GET'))
 const canViewSalesHistory = computed(() => hasPermission('SALES_GET'))
@@ -480,6 +517,7 @@ async function handleProductAction(command: string) {
   if (command === 'refresh') await refreshDetails()
   if (command === 'edit') editDialogOpen.value = true
   if (command === 'crosses') crossDialogOpen.value = true
+  if (command === 'merge' && canEditProduct.value && !mergePending.value) mergeDialogOpen.value = true
   if (command === 'delete') await removeProduct()
 }
 
@@ -863,6 +901,8 @@ async function loadInitialDetails() {
 }
 
 watch(productId, async () => {
+  mergeDialogOpen.value = false
+  pendingMerge.value = undefined
   resetPageState()
   await loadInitialDetails()
 })

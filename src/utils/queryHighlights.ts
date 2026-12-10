@@ -18,23 +18,31 @@ function searchableText(text: string, sku: boolean) {
 }
 
 export function queryTextSegments(text: string, query?: string, sku = false): QueryTextSegment[] {
-  const term = searchableText(query?.trim() ?? '', sku).value
-  if (!term) return [{ text, highlighted: false }]
+  const search = query?.trim() ?? ''
+  if (!search) return [{ text, highlighted: false }]
+  const normalized = searchableText(search, sku).value
+  const terms = sku ? [normalized] : [...new Set(normalized.split(/\s+/u))]
+  const minContainsLength = 3
   const source = searchableText(text, sku)
+  const searchable = terms.some(term => term.length >= minContainsLength)
+    || (sku && Boolean(terms[0]) && terms[0] === source.value)
+  if (!searchable || !terms.every(term => source.value.includes(term))) return [{ text, highlighted: false }]
+
   const ranges: Array<{ start: number; end: number }> = []
-  for (let from = 0; from < source.value.length;) {
-    const index = source.value.indexOf(term, from)
-    if (index < 0) break
-    const start = source.starts[index]!
-    const end = source.ends[index + term.length - 1]!
-    const previous = ranges[ranges.length - 1]
-    if (previous && start <= previous.end) previous.end = Math.max(previous.end, end)
-    else ranges.push({ start, end })
-    from = index + 1
+  for (const term of terms) {
+    for (let index = source.value.indexOf(term); index >= 0; index = source.value.indexOf(term, index + 1)) {
+      ranges.push({ start: source.starts[index]!, end: source.ends[index + term.length - 1]! })
+    }
   }
+  ranges.sort((left, right) => left.start - right.start)
+
   const result: QueryTextSegment[] = []
   let cursor = 0
-  for (const range of ranges) {
+  for (let index = 0; index < ranges.length; index++) {
+    const range = ranges[index]!
+    while (ranges[index + 1] && ranges[index + 1]!.start <= range.end) {
+      range.end = Math.max(range.end, ranges[++index]!.end)
+    }
     if (range.start > cursor) result.push({ text: text.slice(cursor, range.start), highlighted: false })
     result.push({ text: text.slice(range.start, range.end), highlighted: true })
     cursor = range.end
@@ -43,13 +51,25 @@ export function queryTextSegments(text: string, query?: string, sku = false): Qu
   return result
 }
 
-export function queryMatchPreview(text: string | null | undefined, query?: string, context = 40): string | undefined {
-  if (!text) return
-  const segments = queryTextSegments(text, query)
+export function queryPreviewSegments(text: string, query?: string, sku = false, context = 16): QueryTextSegment[] | undefined {
+  const segments = queryTextSegments(text, query, sku)
   const matchIndex = segments.findIndex(segment => segment.highlighted)
   if (matchIndex < 0) return
   const start = segments.slice(0, matchIndex).reduce((sum, segment) => sum + segment.text.length, 0)
   const from = Math.max(0, start - context)
   const to = Math.min(text.length, start + segments[matchIndex]!.text.length + context)
-  return `${from ? '…' : ''}${text.slice(from, to)}${to < text.length ? '…' : ''}`
+
+  const preview: QueryTextSegment[] = []
+  if (from) preview.push({ text: '…', highlighted: false })
+  let offset = 0
+  for (const segment of segments) {
+    const end = offset + segment.text.length
+    const left = Math.max(from, offset)
+    const right = Math.min(to, end)
+    if (left < right) preview.push({ ...segment, text: segment.text.slice(left - offset, right - offset) })
+    offset = end
+    if (offset >= to) break
+  }
+  if (to < text.length) preview.push({ text: '…', highlighted: false })
+  return preview
 }

@@ -273,3 +273,35 @@ query StorageContentsSearch($input: StorageContentsSearchInput!) {
     }
   }
 }
+
+query ProductMergePreview($sourceId: Int!, $targetId: Int!, $includeEans: Boolean!) {
+  products {
+    byId(id: $targetId) {
+      id description indicator images
+      eans @include(if: $includeEans)
+      group { name }
+      size { length width height unit }
+      weight { weight unit }
+      pair { sku producer { name } }
+      characteristics { characteristic { id } value }
+    }
+    mergePreview(sourceId: $sourceId, targetId: $targetId) {
+      product {
+        id sku name description indicator packingUnit images
+        eans @include(if: $includeEans)
+        producer { name }
+        group { name }
+        size { length width height unit }
+        weight { weight unit }
+        pair { sku producer { name } }
+        characteristics { characteristic { id name } value }
+      }
+      warnings { key message }
+      affectedRows { participant label count }
+    }
+  }
+}
+
+mutation MergeProducts($input: MergeProductsInput!) {
+  products { merge(input: $input) { ...JobFields } }
+}

@@ -69,7 +69,10 @@
         >
           <div class="job-row-service">{{ serviceLabel(item.serviceKey) }}</div>
           <div class="job-row-main">
-            <div class="job-row-title">{{ item.job.name }}</div>
+            <div class="job-row-title">
+              {{ item.job.name }}
+              <el-tag v-if="item.job.steps" size="small" effect="plain">{{ t('jobs.workflow.label') }}</el-tag>
+            </div>
             <p>{{ item.job.description }}</p>
           </div>
           <div class="job-row-action">{{ t('common.actions.open') }}</div>
@@ -148,8 +151,11 @@
         <el-table-column :label="t('common.labels.job')" min-width="240">
           <template #default="{ row }: { row: JobModel }">
             <div class="current-job-title">
-              <strong>{{ jobDefinitionName(row.systemName) }}</strong>
-              <span>{{ row.systemName }}</span>
+              <strong>{{ jobDisplayName(row) }}</strong>
+              <el-button v-if="row.isWorkflow" class="workflow-link" link type="primary" @click="openWorkflow(row)">
+                {{ formatWorkflowProgress(row) }}
+              </el-button>
+              <span v-else>{{ row.systemName }}</span>
             </div>
           </template>
         </el-table-column>
@@ -503,6 +509,10 @@
 
         <div class="job-drawer-body">
           <p class="job-description">{{ selectedJob.job.description }}</p>
+          <details v-if="selectedJob.job.steps?.length" class="workflow-definition">
+            <summary>{{ t('jobs.workflow.plannedSteps', { count: selectedJob.job.steps.length }) }}</summary>
+            <JobStepList :steps="selectedJob.job.steps" />
+          </details>
 
           <el-form
             v-if="drawerMode !== 'run'"
@@ -743,16 +753,55 @@
       </div>
     </el-drawer>
 
+    <el-drawer
+      v-model="workflowOpen"
+      append-to-body
+      size="min(580px, 100vw)"
+      :title="t('jobs.workflow.title')"
+    >
+      <div v-if="activeWorkflow" class="workflow-detail">
+        <el-button v-if="workflowPath.length > 1" class="workflow-link" :icon="ArrowLeft" link @click="workflowPath.pop()">
+          {{ t('common.actions.back') }}
+        </el-button>
+        <div class="workflow-detail-header">
+          <div>
+            <h2>{{ jobDisplayName(workflowData?.job ?? activeWorkflow) }}</h2>
+            <span>{{ formatWorkflowProgress(workflowData?.job ?? activeWorkflow) }}</span>
+          </div>
+          <el-tag :type="jobStatusTagType((workflowData?.job ?? activeWorkflow).status)" effect="light">
+            {{ jobStatusLabel((workflowData?.job ?? activeWorkflow).status) }}
+          </el-tag>
+        </div>
+        <el-alert v-if="workflowLoadError" type="error" :closable="false" :title="workflowLoadError" />
+        <el-button v-if="workflowLoadError" class="workflow-link" link type="primary" :loading="workflowLoading" @click="loadWorkflow()">
+          {{ t('common.loadError.retry') }}
+        </el-button>
+        <el-skeleton v-if="workflowLoading && !workflowData" :rows="4" animated />
+        <JobStepList v-else-if="workflowSteps.length" :steps="workflowSteps">
+          <template #default="{ run }">
+            <div class="workflow-step-actions">
+              <span>{{ t('jobs.workflow.attempts', { current: run.attempts, max: run.maxAttempts }) }}</span>
+              <el-tag :type="jobStatusTagType(run.status)" size="small" effect="light">{{ jobStatusLabel(run.status) }}</el-tag>
+              <ActionIconButton v-if="run.isWorkflow" :label="t('jobs.workflow.title')" :icon="Share" @click="openWorkflow(run, true)" />
+              <ActionIconButton :label="t('jobs.state')" :icon="View" :loading="loadingStateJobId === run.id" @click="openJobState(run)" />
+            </div>
+          </template>
+        </JobStepList>
+        <el-empty v-else-if="workflowData" :description="t('jobs.workflow.empty')" />
+      </div>
+    </el-drawer>
+
     <el-dialog
       v-model="stateDialogOpen"
       :title="t('jobs.stateTitle')"
       width="min(900px, 94vw)"
       destroy-on-close
+      append-to-body
     >
       <div v-if="selectedStateJob" class="state-dialog-meta">
         <div>
           <span>{{ t('common.labels.job') }}</span>
-          <strong>{{ jobDefinitionName(selectedStateJob.systemName) }}</strong>
+          <strong>{{ jobDisplayName(selectedStateJob) }}</strong>
           <small>{{ selectedStateJob.systemName }}</small>
         </div>
         <el-tag :type="jobStatusTagType(selectedStateJob.status)" :class="jobStatusTagClass(selectedStateJob.status)" effect="light">
@@ -773,12 +822,14 @@
 <script setup lang="ts">
 import { useDialogGuard } from '@/composables/useDialogGuard'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useDebounceFn } from '@vueuse/core'
 import { ElMessage, ElMessageBox, ElNotification } from 'element-plus'
-import { Close, Delete, Edit, Filter, View } from '@element-plus/icons-vue'
+import { ArrowLeft, Close, Delete, Edit, Filter, Share, View } from '@element-plus/icons-vue'
 import ActionIconButton from '@/components/common/ActionIconButton.vue'
 import SortableColumnHeader from '@/components/common/SortableColumnHeader.vue'
 import ZeroPagination from '@/components/common/ZeroPagination.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
+import JobStepList from '@/components/jobs/JobStepList.vue'
 import DynamicSchemaForm, {
   type DynamicSchemaField,
   type FieldValue,
@@ -792,6 +843,7 @@ import {
   getServiceJobSchedules,
   getServiceJobs,
   getServiceJobState,
+  getServiceJobWorkflow,
   getServiceNamedObjects,
   patchField,
   updateServiceJobSchedule,
@@ -802,6 +854,7 @@ import {
   type JobScheduleModel,
   type JobSchemaField,
   type JobStatus,
+  type JobWorkflowModel,
   type JobsServiceModel,
   type NamedObjectModel,
   type ServiceJobDefinition,
@@ -910,6 +963,18 @@ const services = ref<Record<string, JobsServiceModel>>({})
 const currentJobs = ref<JobModel[]>([])
 const schedules = ref<JobScheduleModel[]>([])
 const selectedStateJob = ref<JobModel | null>(null)
+const workflowOpen = ref(false)
+const workflowPath = ref<JobModel[]>([])
+const activeWorkflow = computed(() => workflowPath.value[workflowPath.value.length - 1])
+const workflowData = ref<JobWorkflowModel>()
+const workflowLoading = ref(false)
+const workflowLoadError = ref('')
+const workflowSteps = computed(() => (workflowData.value?.steps ?? []).map(run => ({
+  key: run.stepKey ?? run.id,
+  name: jobDisplayName(run),
+  dependsOn: run.dependsOn,
+  run,
+})))
 const jobState = ref('')
 const jobOutput = ref<string | null>(null)
 const loadingStateJobId = ref<string | null>(null)
@@ -929,10 +994,16 @@ const loadingNamedObjectGroups = ref<Set<string>>(new Set())
 let jobUpdatesConnection: JobUpdatesConnection | null = null
 let jobConnectionVersion = 0
 let currentJobsRequestVersion = 0, schedulesRequestVersion = 0, stateRequestVersion = 0
+let workflowRequestVersion = 0
 let jobEventRevision = 0
+let workflowEventRevision = 0
+const workflowEvents = new Map<string, JobModel>()
+const refreshWorkflowSteps = useDebounceFn(() => {
+  if (workflowOpen.value) void loadWorkflow(true)
+}, 250)
 const jobRealtimeUnavailable = ref(true)
 let jobPollTimer: ReturnType<typeof setInterval> | undefined
-let jobUpdatesServiceKey: string | null = null
+let jobUpdatesKey: string | null = null
 const { locale, t } = useI18n()
 const { hasPermission } = usePermissions()
 const {
@@ -1080,14 +1151,30 @@ const drawerSubmitLabel = computed(() => {
 })
 
 onMounted(async () => {
-  jobPollTimer = setInterval(() => { if (activeJobsTab.value === 'current' && jobRealtimeUnavailable.value && !isLoadingCurrentJobs.value && hasPermission('JOBS_GET') && document.visibilityState === 'visible') void loadCurrentJobs() }, 10000)
+  jobPollTimer = setInterval(() => {
+    if (activeJobsTab.value !== 'current' || !jobRealtimeUnavailable.value || !hasPermission('JOBS_GET') || document.visibilityState !== 'visible') return
+    if (!isLoadingCurrentJobs.value) void loadCurrentJobs()
+    if (workflowOpen.value) void loadWorkflow(true)
+  }, 10000)
   await loadJobs()
 })
 
 onBeforeUnmount(async () => {
   ++currentJobsRequestVersion; ++schedulesRequestVersion; ++stateRequestVersion
+  ++workflowRequestVersion
+  workflowOpen.value = false
   clearInterval(jobPollTimer)
   await stopJobUpdatesConnection()
+})
+
+watch([workflowOpen, () => activeWorkflow.value?.id], ([isOpen]) => {
+  ++workflowRequestVersion
+  workflowEvents.clear()
+  workflowData.value = undefined
+  workflowLoadError.value = ''
+  workflowLoading.value = false
+  if (isOpen) void loadWorkflow()
+  else workflowPath.value = []
 })
 
 watch(activeJobsTab, async (tab) => {
@@ -1169,6 +1256,7 @@ async function loadJobs() {
     ensureCurrentServiceSelected()
     ensureScheduleServiceSelected()
     if (activeJobsTab.value === 'current' && previousCurrentService === selectedCurrentService.value) {
+      await syncJobUpdatesConnection()
       await loadCurrentJobs(true)
     }
     if (activeJobsTab.value === 'schedules' && previousScheduleService === selectedScheduleService.value) {
@@ -1190,6 +1278,7 @@ async function loadCurrentJobs(resetPage = false) {
   }
 
   const request = ++currentJobsRequestVersion
+  const summariesBeforeRequest = new Map(currentJobs.value.map(job => [job.id, job.stepsSummary]))
   isLoadingCurrentJobs.value = true
   try {
     const response = await getServiceJobs(selectedCurrentService.value, {
@@ -1198,10 +1287,19 @@ async function loadCurrentJobs(resetPage = false) {
       statuses: currentJobStatuses.value,
       systemNames: currentJobSystemNames.value,
       sortBy: toSortExpressions(currentJobsSortBy.value),
+      workflowsAvailable: services.value[selectedCurrentService.value]?.workflowsAvailable,
     })
     if (request !== currentJobsRequestVersion) return
     const latest = new Map(currentJobs.value.map(job => [job.id, job]))
-    currentJobs.value = response.jobs.map(job => { const existing = latest.get(job.id); return existing && Date.parse(existing.updatedAt) > Date.parse(job.updatedAt) ? existing : job })
+    currentJobs.value = response.jobs.map(job => {
+      const existing = latest.get(job.id)
+      if (!existing) return job
+      if (Date.parse(existing.updatedAt) > Date.parse(job.updatedAt)) return existing
+      if (existing.stepsSummary !== summariesBeforeRequest.get(job.id)) {
+        return { ...job, stepsSummary: existing.stepsSummary }
+      }
+      return job
+    })
     currentJobsHasNext.value = response.jobs.length === currentJobsLimit.value
   } catch (error) {
     if (request !== currentJobsRequestVersion) return
@@ -1975,19 +2073,30 @@ async function syncJobUpdatesConnection() {
     return
   }
 
-  if (jobUpdatesConnection && jobUpdatesServiceKey === serviceKey) return
+  const withWorkflows = services.value[serviceKey]?.workflowsAvailable === true
+  const key = `${serviceKey}:${withWorkflows}`
+  if (jobUpdatesConnection && jobUpdatesKey === key) return
 
   await stopJobUpdatesConnection()
 
   const request = jobConnectionVersion
   try {
-    const connection = await startJobUpdates(serviceKey, handleJobStatusUpdated, () => { if (request === jobConnectionVersion) { jobRealtimeUnavailable.value = false; if (!isLoadingCurrentJobs.value) void loadCurrentJobs() } }, () => { if (request === jobConnectionVersion) jobRealtimeUnavailable.value = true })
+    const connection = await startJobUpdates(serviceKey, event => {
+      if (request === jobConnectionVersion) handleJobStatusUpdated(event)
+    }, () => {
+      if (request !== jobConnectionVersion) return
+      jobRealtimeUnavailable.value = false
+      if (!isLoadingCurrentJobs.value) void loadCurrentJobs()
+      if (workflowOpen.value) void loadWorkflow(true)
+    }, () => {
+      if (request === jobConnectionVersion) jobRealtimeUnavailable.value = true
+    }, withWorkflows)
     if (request !== jobConnectionVersion) { await connection.stop(); return }
     jobUpdatesConnection = connection
-    jobUpdatesServiceKey = serviceKey
+    jobUpdatesKey = key
   } catch {
     jobUpdatesConnection = null
-    jobUpdatesServiceKey = null
+    jobUpdatesKey = null
     ElNotification.warning({
       title: t('common.messages.realtimeUnavailableTitle'),
       message: t('jobs.realtimeUnavailable', { service: serviceLabel(serviceKey) }),
@@ -2000,16 +2109,92 @@ async function stopJobUpdatesConnection() {
   jobRealtimeUnavailable.value = true
   const connection = jobUpdatesConnection
   jobUpdatesConnection = null
-  jobUpdatesServiceKey = null
+  jobUpdatesKey = null
   await connection?.stop()
 }
 
 function handleJobStatusUpdated(event: JobStatusUpdatedEvent) {
-  const job = currentJobs.value.find((item) => item.id.toLowerCase() === event.jobId.toLowerCase())
-  if (!job) return
+  const eventId = event.jobId.toLowerCase()
+  const root = currentJobs.value.find(item => item.id.toLowerCase() === eventId)
+  if (root) {
+    ++jobEventRevision
+    if (event.job) applyJobUpdate(root, event.job)
+    else Object.assign(root, { status: event.status, attempts: event.attempts, updatedAt: new Date().toISOString() })
+  }
 
-  ++jobEventRevision
-  Object.assign(job, event.job ?? { status: event.status, attempts: event.attempts, updatedAt: new Date().toISOString() })
+  const incoming = event.job
+  if (!incoming) return
+  const parentId = incoming.multiStepJobId?.toLowerCase()
+  const parent = currentJobs.value.find(item => item.id.toLowerCase() === parentId)
+  if (parent && event.parentSummary) parent.stepsSummary = event.parentSummary
+  if (selectedStateJob.value?.id.toLowerCase() === eventId) applyJobUpdate(selectedStateJob.value, incoming)
+
+  const workflow = activeWorkflow.value
+  if (!workflowOpen.value || !workflow) return
+  const workflowId = workflow.id.toLowerCase()
+  if (workflowId !== eventId && workflowId !== parentId) return
+  ++workflowEventRevision
+  const previous = workflowEvents.get(eventId)
+  if (!previous || Date.parse(previous.updatedAt) <= Date.parse(incoming.updatedAt)) {
+    workflowEvents.set(eventId, incoming)
+  }
+  const detail = workflowData.value
+  const workflowJob = detail?.job ?? workflow
+  if (workflowId === eventId) {
+    applyJobUpdate(workflowJob, incoming)
+  } else {
+    if (event.parentSummary) workflowJob.stepsSummary = event.parentSummary
+    const step = detail?.steps.find(item => item.id.toLowerCase() === eventId)
+    if (step) applyJobUpdate(step, incoming)
+    else if (!workflowLoading.value) void refreshWorkflowSteps()
+  }
+  if (detail && workflowJob.stepsSummary && workflowJob.stepsSummary.total !== detail.steps.length) {
+    void refreshWorkflowSteps()
+  }
+}
+
+function applyJobUpdate(job: JobModel, incoming: JobModel) {
+  if (Date.parse(incoming.updatedAt) < Date.parse(job.updatedAt)) return
+  const stepsSummary = incoming.stepsSummary ?? job.stepsSummary
+  Object.assign(job, incoming, { stepsSummary })
+}
+
+function openWorkflow(job: JobModel, nested = false) {
+  workflowPath.value = nested ? [...workflowPath.value, job] : [job]
+  workflowOpen.value = true
+}
+
+async function loadWorkflow(background = false) {
+  const service = selectedCurrentService.value
+  const active = activeWorkflow.value
+  if (!service || !active || !workflowOpen.value || workflowLoading.value) return
+
+  const request = ++workflowRequestVersion
+  const revision = workflowEventRevision
+  workflowLoading.value = true
+  if (!background) workflowLoadError.value = ''
+  try {
+    const detail = await getServiceJobWorkflow(service, active.id)
+    if (request !== workflowRequestVersion) return
+    const previous = workflowData.value?.job ?? active
+    if (revision !== workflowEventRevision && previous.stepsSummary) {
+      detail.job.stepsSummary = previous.stepsSummary
+    }
+    for (const job of [detail.job, ...detail.steps]) {
+      const incoming = workflowEvents.get(job.id.toLowerCase())
+      if (incoming) applyJobUpdate(job, { ...incoming, stepsSummary: incoming.id === detail.job.id ? job.stepsSummary : incoming.stepsSummary })
+    }
+    workflowData.value = detail
+    workflowLoadError.value = ''
+    if (revision !== workflowEventRevision && detail.job.stepsSummary?.total !== detail.steps.length) {
+      void refreshWorkflowSteps()
+    }
+  } catch (error) {
+    if (request !== workflowRequestVersion || (background && workflowData.value)) return
+    workflowLoadError.value = error instanceof Error ? error.message : t('jobs.workflow.loadError')
+  } finally {
+    if (request === workflowRequestVersion) workflowLoading.value = false
+  }
 }
 
 function handleCurrentJobsSortToggle(field: string, event: MouseEvent) {
@@ -2142,6 +2327,17 @@ async function openJobState(row: JobModel) {
 function jobDefinitionName(systemName: string) {
   if (!systemName) return t('jobs.unknownDefinition')
   return currentServiceAvailableJobs.value.find((job) => job.systemName === systemName)?.name ?? systemName
+}
+
+function jobDisplayName(job: JobModel) {
+  return job.name || jobDefinitionName(job.systemName)
+}
+
+function formatWorkflowProgress(job: JobModel) {
+  const summary = job.stepsSummary
+  return summary?.total
+    ? t('jobs.workflow.progress', { done: summary.succeeded, total: summary.total })
+    : t('jobs.workflow.title')
 }
 
 function scheduleJobDefinitionName(systemName: string) {
@@ -2437,13 +2633,23 @@ const draftGuard0 = useDialogGuard(drawerOpen, computed(() => isCreatingJob.valu
   padding: 14px 20px;
 }
 
-.current-job-title span {
+.current-job-title > span {
   overflow: hidden;
   color: #64748b;
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.workflow-link { align-self: flex-start; justify-self: start; height: auto; margin: 0; padding: 2px 0; }
+.workflow-detail { display: grid; gap: 12px; }
+.workflow-detail-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.workflow-detail-header h2 { margin: 0 0 3px; font-size: 18px; font-weight: 650; }
+.workflow-detail-header > div > span { color: var(--app-text-muted); }
+.workflow-step-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.workflow-step-actions > span:first-child { color: var(--app-text-muted); font-size: 12px; }
+.workflow-definition { margin-bottom: 12px; }
+.workflow-definition > summary { cursor: pointer; font-weight: 600; }
 
 .table-header-stack {
   display: inline-flex;
@@ -2596,6 +2802,8 @@ const draftGuard0 = useDialogGuard(drawerOpen, computed(() => isCreatingJob.valu
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.job-row-title :deep(.el-tag) { margin-inline-start: 4px; }
 
 .job-row-main p {
   overflow: hidden;
