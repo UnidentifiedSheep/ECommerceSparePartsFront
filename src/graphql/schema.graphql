@@ -1139,6 +1139,29 @@ enum PriceOfferSourceType {
   OUR_WAREHOUSE
 }
 
+enum TimeGranularity { DAY MONTH YEAR }
+
+input PriceOfferHistoryInput {
+  granularity: TimeGranularity!
+  cursor: GqlCursorOfNullableOfDateTimeInput!
+  descending: Boolean! = true
+  startDate: DateTime
+  endDate: DateTime
+  currencyId: Int
+  source: PriceOfferSource
+  storageCode: String
+}
+
+type PriceOfferHistory { points: [PriceOfferHistoryPoint!]! nextCursor: DateTime }
+type PriceOfferHistoryPoint { periodStart: DateTime! sources: [PriceOfferHistorySource!]! }
+type PriceOfferHistorySource {
+  source: PriceOfferSource!
+  minPrice: Decimal!
+  maxPrice: Decimal!
+  avgPrice: Decimal!
+  offersCount: Int!
+}
+
 type PriceOption {
   score: Decimal!
   sellPrice: Decimal!
@@ -1228,6 +1251,7 @@ type Product {
   indicator: String @cost(weight: "10")
   name: String! @cost(weight: "10")
   offers(input: ProductOffersInput!): [PriceOption!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
+  priceOfferHistory(input: PriceOfferHistoryInput!): PriceOfferHistory! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
   pair: Product @cost(weight: "10")
   producer: Producer! @cost(weight: "10")
   recommendedPrice(input: RecommendedPriceInput!): PriceRecommendation! @authorize(policy: "GraphQL.Permission.Any") @cost(weight: "10")

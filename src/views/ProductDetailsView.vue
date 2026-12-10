@@ -24,6 +24,14 @@
             {{ t('priceOffers.open') }}
           </el-button>
           <el-button
+            v-if="product && canViewPriceOffers"
+            :icon="TrendCharts"
+            plain
+            @click="priceHistoryDialogOpen = true"
+          >
+            {{ t('priceHistory.open') }}
+          </el-button>
+          <el-button
             v-if="product && canReviewCatalogueCandidates"
             plain
             @click="openCatalogueCandidates"
@@ -216,6 +224,13 @@
       :product-id="product.id"
       :product-label="productLabel"
     />
+    <ProductPriceHistoryDialog
+      v-if="product && canViewPriceOffers && priceHistoryDialogOpen"
+      :key="product.id"
+      v-model="priceHistoryDialogOpen"
+      :product-id="product.id"
+      :product-label="productLabel"
+    />
     <ProductMergeDialog
       v-if="product && canEditProduct && mergeDialogOpen"
       :key="product.id"
@@ -259,7 +274,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, Delete, Edit, Money, MoreFilled, Plus, Refresh } from '@element-plus/icons-vue'
+import { ArrowLeft, Delete, Edit, Money, MoreFilled, Plus, Refresh, TrendCharts } from '@element-plus/icons-vue'
 import { ElMessageBox, ElNotification } from 'element-plus'
 import AddProductStorageContentDialog from '@/components/products/AddProductStorageContentDialog.vue'
 import CreateProductsCrossesDialog from '@/components/products/CreateProductsCrossesDialog.vue'
@@ -278,6 +293,7 @@ import ProductEditDialog from '@/components/products/ProductEditDialog.vue'
 import ProductEansPanel from '@/components/products/ProductEansPanel.vue'
 import ProductImageGallery from '@/components/products/ProductImageGallery.vue'
 import ProductPriceOffersDialog from '@/components/pricing/ProductPriceOffersDialog.vue'
+import ProductPriceHistoryDialog from '@/components/pricing/ProductPriceHistoryDialog.vue'
 import ProductSizeDialog from '@/components/products/ProductSizeDialog.vue'
 import ProductStoragePanel from '@/components/products/ProductStoragePanel.vue'
 import ProductSummaryPanel from '@/components/products/ProductSummaryPanel.vue'
@@ -373,6 +389,7 @@ const sizeDialogOpen = ref(false)
 const weightDialogOpen = ref(false)
 const editDialogOpen = ref(false)
 const priceOffersDialogOpen = ref(false)
+const priceHistoryDialogOpen = ref(false)
 const pairSelectorOpen = ref(false)
 const addStorageContentDialogOpen = ref(false)
 const editStorageContentDialogOpen = ref(false)

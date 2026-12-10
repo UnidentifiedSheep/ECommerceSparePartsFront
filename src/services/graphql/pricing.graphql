@@ -63,6 +63,17 @@ mutation PriceApplierDelete($systemName: String!) {
   priceAppliers { delete(systemName: $systemName) }
 }
 
+query ProductPriceHistory($id: Int!, $input: PriceOfferHistoryInput!) {
+  products {
+    byId(id: $id) {
+      priceOfferHistory(input: $input) {
+        nextCursor
+        points { periodStart sources { source minPrice maxPrice avgPrice offersCount } }
+      }
+    }
+  }
+}
+
 query ProductPriceOffers($id: Int!, $input: ProductOffersInput!) {
   products {
     byId(id: $id) {
