@@ -16,9 +16,9 @@
       <el-select v-model="granularity" :aria-label="t('priceHistory.interval')" class="price-history-select">
         <el-option v-for="interval in intervals" :key="interval" :value="interval" :label="t(`priceHistory.intervals.${interval}`)" />
       </el-select>
-      <el-select v-model="currencyId" :aria-label="t('common.labels.currency')" class="price-history-select">
-        <el-option :value="0" :label="baseCurrency?.code || t('priceHistory.baseCurrency')" />
-        <el-option v-for="currency in alternateCurrencies" :key="currency.id" :value="currency.id" :label="currency.code" />
+      <el-select v-model="currencyId" :loading="currencyId === undefined" :aria-label="t('common.labels.currency')" class="price-history-select">
+        <el-option v-if="!currencies.length" :value="0" :label="t('priceHistory.baseCurrency')" />
+        <el-option v-for="currency in currencies" :key="currency.id" :value="currency.id" :label="currency.code" />
       </el-select>
       <div v-if="canListStorages" class="price-history-storage">
         <StorageSelector v-model="storageCode" :placeholder="t('priceHistory.allWarehouses')" />
@@ -35,7 +35,7 @@
       </div>
     </div>
 
-    <el-skeleton v-if="loading && !points.length" :rows="7" animated />
+    <el-skeleton v-if="(loading || currencyId === undefined) && !points.length" :rows="7" animated />
     <DataLoadError v-else-if="loadError && !points.length" :error="loadError" @retry="loadPage()" />
     <el-empty v-else-if="!points.length" :description="t('priceHistory.empty')" />
     <template v-else>
@@ -72,6 +72,7 @@ import { getProductPriceHistory, type PriceHistoryPoint } from '@/services/api/p
 import type { CurrencyModel } from '@/models/currencyModel'
 import type { PriceOfferHistoryInput, TimeGranularity } from '@/graphql/generated/graphql'
 import { classifyDataLoadError, type DataLoadErrorKind } from '@/utils/dataLoadError'
+import { resolveDefaultCurrencyId } from '@/utils/defaultCurrency'
 import { fillTimeSeriesGaps, type TimeSeriesGranularity } from '@/utils/timeSeries'
 
 const open = defineModel<boolean>({ required: true })
@@ -84,13 +85,11 @@ const gqlIntervals = { Day: 'DAY', Month: 'MONTH', Year: 'YEAR' } as const satis
 const granularity = ref<TimeSeriesGranularity>('Day')
 const preset = ref<'30' | '90' | 'custom'>('30')
 const customDates = ref<[string, string]>([daysAgo(29), daysAgo(0)])
-const currencyId = ref(0)
+const currencyId = ref<number>()
 const storageCode = ref<string>()
 const currencies = ref<CurrencyModel[]>([])
-const baseCurrency = ref<CurrencyModel>()
-const alternateCurrencies = computed(() => currencies.value.filter(currency => currency.id !== baseCurrency.value?.id))
 const currencyLabel = computed(() => {
-  const currency = currencyId.value ? currencies.value.find(item => item.id === currencyId.value) : baseCurrency.value
+  const currency = currencies.value.find(item => item.id === currencyId.value)
   return currency?.currencySign || currency?.code || t('priceHistory.baseCurrency')
 })
 const points = ref<PriceHistoryPoint[]>([])
@@ -99,7 +98,6 @@ const loadError = ref<DataLoadErrorKind | null>(null)
 const nextCursor = ref<string | null>(null)
 let scope: AbortController | undefined
 
-const endDate = computed(() => preset.value === 'custom' ? customDates.value[1] : daysAgo(0))
 const visibleStart = computed(() => {
   const start = preset.value === 'custom' ? customDates.value[0] : daysAgo(Number(preset.value) - 1)
   if (granularity.value === 'Year') return `${start.slice(0, 4)}-01-01`
@@ -110,7 +108,7 @@ const filters = computed<Omit<PriceOfferHistoryInput, 'cursor'>>(() => ({
   granularity: gqlIntervals[granularity.value],
   descending: true,
   startDate: preset.value === 'custom' ? `${customDates.value[0]}T00:00:00.000Z` : undefined,
-  endDate: `${endDate.value}T00:00:00.000Z`,
+  endDate: preset.value === 'custom' ? `${customDates.value[1]}T00:00:00.000Z` : undefined,
   currencyId: currencyId.value || undefined,
   storageCode: canListStorages.value ? storageCode.value || undefined : undefined,
 }))
@@ -118,10 +116,13 @@ const filters = computed<Omit<PriceOfferHistoryInput, 'cursor'>>(() => ({
 const chartPoints = computed(() => {
   if (!points.value.length) return []
   const oldest = points.value[0]!.periodStart.slice(0, 10)
+  const latest = points.value[points.value.length - 1]!.periodStart.slice(0, 10)
+  const today = daysAgo(0)
+  const chartEnd = preset.value === 'custom' ? customDates.value[1] : (latest > today ? latest : today)
   return fillTimeSeriesGaps({
     points: points.value,
     startDate: nextCursor.value ? oldest : [oldest, visibleStart.value].sort()[0]!,
-    endDate: endDate.value,
+    endDate: chartEnd,
     granularity: granularity.value,
     createEmptyPoint: periodStart => ({ periodStart, sources: [] }),
   })
@@ -137,7 +138,7 @@ watch([open, () => props.productId, filters], ([isOpen], _, onCleanup) => {
   nextCursor.value = null
   loadError.value = null
   loading.value = false
-  if (!isOpen) return
+  if (!isOpen || currencyId.value === undefined) return
   const controller = new AbortController()
   scope = controller
   onCleanup(() => controller.abort())
@@ -168,8 +169,14 @@ async function loadPage(cursor: string | null = null) {
 
 onMounted(async () => {
   const [base, all] = await Promise.allSettled([getBaseCurrency(), getCurrencies()])
-  if (base.status === 'fulfilled') baseCurrency.value = base.value.currency
-  if (all.status === 'fulfilled') currencies.value = all.value.currencies
+  const available = all.status === 'fulfilled' ? all.value.currencies : []
+  if (base.status === 'fulfilled') {
+    const currency = base.value.currency
+    currencies.value = [currency, ...available.filter(item => item.id !== currency.id)]
+  } else {
+    currencies.value = available
+  }
+  currencyId.value = resolveDefaultCurrencyId(currencies.value) ?? 0
 })
 </script>
 
