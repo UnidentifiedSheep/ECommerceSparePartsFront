@@ -18,6 +18,8 @@ import {
   CatalogueCandidateByProductIdDocument,
   CatalogueCandidatesForReviewDocument,
   CatalogueSearchDocument,
+  CatalogueCharacteristicFacetsDocument,
+  CatalogueCharacteristicValuesDocument,
   MapCandidateCrossesDocument,
   ProducerSearchDocument,
   ProductGroupsSearchDocument,
@@ -49,6 +51,9 @@ import {
   type CatalogueCandidateReviewFieldsFragment,
   type CatalogueCandidatesForReviewQuery,
   type CatalogueSearchQuery,
+  type CatalogueCharacteristicFacetsQuery,
+  type CatalogueCharacteristicValuesQuery,
+  type CatalogueProductFilterInput,
   type CandidateMappingStatus,
   type MapCandidateCrossesMutation,
   type ProductLinkageType as GraphqlProductLinkageType,
@@ -449,6 +454,29 @@ export async function searchCatalogueGraphql(options: {
       total: response.data.catalogue.search.catalogues.total,
     },
   }
+}
+
+export type CatalogueCharacteristicFacet = CatalogueCharacteristicFacetsQuery['catalogue']['characteristics'][number]
+export type CatalogueCharacteristicValue = CatalogueCharacteristicValuesQuery['catalogue']['characteristicValues']['values'][number]
+
+export async function getCatalogueCharacteristicFacets(filter: CatalogueProductFilterInput, signal: AbortSignal) {
+  const { data } = await graphqlClient.query({
+    query: CatalogueCharacteristicFacetsDocument,
+    variables: { filter },
+    fetchPolicy: 'network-only',
+    context: { fetchOptions: { signal }, queryDeduplication: false },
+  })
+  return data.catalogue.characteristics
+}
+
+export async function getCatalogueCharacteristicValues(characteristicId: number, filter: CatalogueProductFilterInput, signal: AbortSignal) {
+  const { data } = await graphqlClient.query({
+    query: CatalogueCharacteristicValuesDocument,
+    variables: { characteristicId, filter },
+    fetchPolicy: 'network-only',
+    context: { fetchOptions: { signal }, queryDeduplication: false },
+  })
+  return data.catalogue.characteristicValues
 }
 
 export async function searchProducersGraphql(options: {

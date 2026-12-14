@@ -223,7 +223,18 @@ type CatalogueCandidateQueries {
 }
 
 type CatalogueQueries {
+  characteristics(filter: CatalogueProductFilterInput!): [CharacteristicFacet!]!
+  characteristicValues(characteristicId: Int!, filter: CatalogueProductFilterInput!): CharacteristicValues!
   search(input: CatalogueSearchInput!): CatalogueSearchResult! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
+}
+
+input CatalogueProductFilterInput {
+  query: String
+  skuModes: [SearchMatchType!]
+  nameModes: [SearchMatchType!]
+  producerIds: [Int!]
+  productGroupIds: [Int!]
+  productCriteria: ProductSearchCriteriaInput
 }
 
 input CatalogueSearchInput {
@@ -257,12 +268,35 @@ type Characteristic {
   normalizedName: String!
 }
 
+type CharacteristicFacet {
+  characteristic: Characteristic!
+  productCount: Long!
+  numeric: CharacteristicNumericRange
+}
+
+type CharacteristicNumericRange {
+  min: Decimal!
+  max: Decimal!
+}
+
+type CharacteristicValue {
+  value: String!
+  productCount: Long!
+}
+
+type CharacteristicValues {
+  characteristic: Characteristic!
+  total: Long!
+  values: [CharacteristicValue!]!
+}
+
 type CharacteristicMutations {
   upsert(input: UpsertCharacteristicInput!): Characteristic! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
   delete(id: Int!): Boolean! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
 }
 
 type CharacteristicQueries {
+  byId(id: Int!): Characteristic @authorize(policy: "GraphQL.Permission.All") @lookup @cost(weight: "10")
   byIds(ids: [Int!]!): [Characteristic!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
   search(input: SearchCharacteristicsInput!): [Characteristic!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
 }

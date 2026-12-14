@@ -8,7 +8,7 @@ export interface CriteriaRangeDraft {
 export interface CharacteristicCriteriaDraft {
   characteristicId: number | undefined
   operation: 'values' | 'range' | 'exists'
-  values: string
+  values: string | string[]
   min: number | null
   max: number | null
   exists: boolean
@@ -48,6 +48,10 @@ export function emptyCharacteristicCriteria(): CharacteristicCriteriaDraft {
   return { characteristicId: undefined, operation: 'values', values: '', min: null, max: null, exists: true }
 }
 
+export function characteristicCriteriaValues(values: CharacteristicCriteriaDraft['values']): string[] {
+  return (typeof values === 'string' ? values.split(',') : values).map((value) => value.trim()).filter(Boolean)
+}
+
 function hasRange(range: CriteriaRangeDraft): boolean {
   return range.min != null || range.max != null
 }
@@ -76,11 +80,10 @@ export function validateProductCriteria(draft: ProductCriteriaDraft): ProductCri
     if (!row.characteristicId || row.characteristicId <= 0) return 'incompleteCharacteristic'
     if (ids.has(row.characteristicId)) return 'duplicateCharacteristic'
     ids.add(row.characteristicId)
-    if (row.operation === 'values' && (
-      row.values.split(',').filter((value) => value.trim()).length === 0
-      || row.values.split(',').filter((value) => value.trim()).length > 100
-      || row.values.split(',').some((value) => value.trim().length > 1024)
-    )) return 'incompleteCharacteristic'
+    if (row.operation === 'values') {
+      const values = characteristicCriteriaValues(row.values)
+      if (values.length === 0 || values.length > 100 || values.some((value) => value.length > 1024)) return 'incompleteCharacteristic'
+    }
     if (row.operation === 'range' && !hasRange(row)) return 'incompleteCharacteristic'
   }
   return null
@@ -102,7 +105,7 @@ export function toProductCriteriaInput(draft: ProductCriteriaDraft): ProductSear
       : null,
     characteristics: draft.characteristics.map((row) => ({
       characteristicId: row.characteristicId!,
-      values: row.operation === 'values' ? row.values.split(',').map((value) => value.trim()).filter(Boolean) : null,
+      values: row.operation === 'values' ? characteristicCriteriaValues(row.values) : null,
       numericRange: row.operation === 'range' ? toRange(row) : null,
       exists: row.operation === 'exists' ? row.exists : null,
     })),
@@ -134,7 +137,7 @@ export function parseProductCriteriaDraft(raw: string | null): ProductCriteriaDr
         return {
           characteristicId: Number.isInteger(row.characteristicId) ? row.characteristicId : undefined,
           operation: ['values', 'range', 'exists'].includes(row.operation) ? row.operation : 'values',
-          values: typeof row.values === 'string' ? row.values : '',
+          values: Array.isArray(row.values) ? row.values.filter((value) => typeof value === 'string') : typeof row.values === 'string' ? row.values : '',
           min: numeric(row.min), max: numeric(row.max), exists: typeof row.exists === 'boolean' ? row.exists : true,
         }
       }) : [],

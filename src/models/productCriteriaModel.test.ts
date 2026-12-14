@@ -37,6 +37,19 @@ describe('product criteria', () => {
     })
   })
 
+  it('preserves selected values containing commas when filters are restored from the URL', () => {
+    const draft = emptyProductCriteria()
+    draft.characteristics.push({
+      ...emptyCharacteristicCriteria(),
+      characteristicId: 7,
+      values: ['12,5 mm', 'stainless steel'],
+    })
+    const restored = parseProductCriteriaDraft(JSON.stringify(draft))
+
+    expect(validateProductCriteria(restored)).toBeNull()
+    expect(toProductCriteriaInput(restored)?.characteristics?.[0]?.values).toEqual(['12,5 mm', 'stainless steel'])
+  })
+
   it('rejects reversed ranges and duplicate characteristics', () => {
     const draft = emptyProductCriteria()
     draft.weight.min = 10
