@@ -31,6 +31,24 @@
       "skillPath": ".claude/skills/interface-design/SKILL.md",
       "computedHash": "340cc79a1558f09371aa3eb689952a8b777c1d7362c24226e99693606a80828e"
     },
+    "playwright": {
+      "commit": "49f948faa9258a0c61caceaf225e179651397431",
+      "computedHash": "d4ba899ecfb8c4b72c52bf11527e308ae07427483380feae0d518ea7d09bb844",
+      "installMode": "copy",
+      "ref": "main",
+      "skillPath": "skills/.curated/playwright/SKILL.md",
+      "source": "openai/skills",
+      "sourceType": "github"
+    },
+    "product-research": {
+      "commit": "40b19f35dbeb989f87fae219f700cbc7af635a61",
+      "computedHash": "b5a5c259c9ebf70b86a005b8f63832133bfbd1c25456a3b46f6bc2976411fd22",
+      "installMode": "copy",
+      "ref": "main",
+      "skillPath": "research-ops/skills/product-research/SKILL.md",
+      "source": "alirezarezvani/claude-skills",
+      "sourceType": "github"
+    },
     "ui-skills-root": {
       "source": "ibelick/ui-skills",
       "sourceType": "github",
