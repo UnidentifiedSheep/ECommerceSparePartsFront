@@ -143,12 +143,17 @@
             v-model:open="characteristicsFiltersOpen"
             :title="t('products.criteria.title')"
           >
-            <ProductCriteriaFilters
-              v-model="form.criteria"
-              :can-view-characteristics="canViewCharacteristics"
-              :show-facets="characteristicsFiltersOpen && (!isMobileViewport || !mobileSearchCollapsed) && canLoadCharacteristicFacets"
-              :facet-filter="characteristicFacetFilter"
-            />
+            <ProductCriteriaFilters v-model="form.criteria" :can-view-characteristics="canViewCharacteristics">
+              <CatalogueCharacteristicFilters
+                v-if="canLoadCharacteristicFacets"
+                v-model="form.criteria.characteristics"
+                :filter="characteristicFacetFilter"
+                :facets="characteristicFacets"
+                :facets-loading="facetsLoading"
+                :facet-error="facetError"
+                @retry-facets="refreshCharacteristicFacets(characteristicFacetFilter, true)"
+              />
+            </ProductCriteriaFilters>
           </ProductFilterSection>
 
           <p v-if="searchValidationMessage" class="catalogue-search-validation">{{ searchValidationMessage }}</p>
@@ -393,7 +398,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowDown, Clock, Money, MoreFilled, Plus, Search, Upload, View } from '@element-plus/icons-vue'
 import { useDebounceFn, useMediaQuery } from '@vueuse/core'
@@ -406,6 +411,7 @@ import { classifyDataLoadError, type DataLoadErrorKind } from '@/utils/dataLoadE
 import CreateProductsCrossesDialog from '@/components/products/CreateProductsCrossesDialog.vue'
 import ProductGroupImportDialog from '@/components/products/ProductGroupImportDialog.vue'
 import ProductGroupsDrawer from '@/components/products/ProductGroupsDrawer.vue'
+import CatalogueCharacteristicFilters from '@/components/products/CatalogueCharacteristicFilters.vue'
 import CharacteristicsDrawer from '@/components/products/CharacteristicsDrawer.vue'
 import ProductCriteriaFilters from '@/components/products/ProductCriteriaFilters.vue'
 import ProductFilterSection from '@/components/products/ProductFilterSection.vue'
@@ -417,9 +423,12 @@ import SortableColumnHeader from '@/components/common/SortableColumnHeader.vue'
 import ProducerMultiSelector from '@/components/selectors/ProducerMultiSelector.vue'
 import ProducerSelector from '@/components/selectors/ProducerSelector.vue'
 import ProductGroupMultiSelector from '@/components/selectors/ProductGroupMultiSelector.vue'
+import type { CatalogueProductFilterInput } from '@/graphql/generated/graphql.ts'
+import { getCatalogueCharacteristicFacets, type CatalogueCharacteristicFacet } from '@/services/graphql/products.ts'
 import type { ProductSearchModel } from '@/models/productSearchModel.ts'
 import {
   type CatalogueCandidateSearchModel,
+  type CatalogueSearchFieldsRequest,
   type SearchMatchType,
   type SearchTarget,
   catalogueProductFilter,
@@ -532,19 +541,13 @@ const form = reactive<ProductSearchForm>({
 })
 
 const canLoadCharacteristicFacets = computed(() => hasPermission('ARTICLES_GET_MAIN') && form.targets.includes('Products'))
-const characteristicFacetFilter = computed(() => {
-  if (!canLoadCharacteristicFacets.value || searchValidationMessage.value) return null
-  const onlySku = form.nameModes.length === 0 && form.skuModes.length > 0
-  return catalogueProductFilter({
-    query: form.query,
-    fields: canReviewCandidates.value
-      ? { sku: form.skuModes, name: form.nameModes }
-      : onlySku ? { sku: form.skuModes.length === 1 ? form.skuModes : undefined, name: [] } : undefined,
-    producerIds: form.producerIds,
-    productGroupIds: form.productGroupIds,
-    productCriteria: toProductCriteriaInput(form.criteria),
-  })
-})
+const characteristicFacetFilter = shallowRef<CatalogueProductFilterInput | null>(null)
+const characteristicFacets = shallowRef<CatalogueCharacteristicFacet[]>([])
+const facetsLoading = ref(false)
+const facetError = ref(false)
+let facetRequest: AbortController | undefined
+
+onScopeDispose(() => facetRequest?.abort())
 
 const searchMatchTypes: SearchMatchType[] = ['Exact', 'StartsWith', 'Contains', 'Fuzzy']
 const searchPresets: Record<SearchPreset, { sku: SearchMatchType[]; name: SearchMatchType[] }> = {
@@ -995,26 +998,59 @@ async function toggleSort(field: string, event: MouseEvent) {
   })
 }
 
+async function refreshCharacteristicFacets(filter: CatalogueProductFilterInput | null, retry = false) {
+  if (!retry && JSON.stringify(filter) === JSON.stringify(characteristicFacetFilter.value)) return
+  facetRequest?.abort()
+  characteristicFacetFilter.value = filter
+  facetError.value = false
+  facetsLoading.value = filter !== null
+
+  if (!filter) {
+    characteristicFacets.value = []
+    return
+  }
+
+  const request = new AbortController()
+  facetRequest = request
+  try {
+    const facets = await getCatalogueCharacteristicFacets(filter, request.signal)
+    if (!request.signal.aborted) characteristicFacets.value = facets
+  } catch {
+    if (!request.signal.aborted) facetError.value = true
+  } finally {
+    if (!request.signal.aborted) facetsLoading.value = false
+  }
+}
+
 async function loadProducts() {
   const currentRequestId = ++productsRequestId
   isLoading.value = true
   loadError.value = null
   try {
+    if (searchValidationMessage.value) return
     const query = form.query.trim()
-    const productCriteria = toProductCriteriaInput(form.criteria)
+    const onlySku = form.nameModes.length === 0 && form.skuModes.length > 0
+    const searchMode = (form.skuModes.length === 1 ? form.skuModes[0] : undefined) ?? 'Full'
+    let fields: CatalogueSearchFieldsRequest | undefined
     if (canReviewCandidates.value) {
-      if (searchValidationMessage.value) return
+      fields = { sku: form.skuModes, name: form.nameModes }
+    } else if (onlySku) {
+      fields = { sku: searchMode === 'Full' ? ['Exact', 'StartsWith', 'Contains'] : [searchMode], name: [] }
+    }
+    const filters = {
+      query: query || undefined,
+      fields,
+      producerIds: [...form.producerIds],
+      productGroupIds: [...form.productGroupIds],
+      productCriteria: toProductCriteriaInput(form.criteria),
+    }
+    void refreshCharacteristicFacets(canLoadCharacteristicFacets.value ? catalogueProductFilter(filters) : null)
+
+    if (canReviewCandidates.value) {
       const response = await searchCatalogue({
-        query: query || undefined,
+        ...filters,
         targets: form.targets,
         candidateMappingStatus: 'UNMAPPED',
-        fields: {
-          sku: form.skuModes,
-          name: form.nameModes,
-        },
-        producerIds: form.producerIds,
-        productGroupIds: form.productGroupIds,
-        productCriteria,
         includeHighlights: form.includeHighlights && Boolean(query),
         page: page.value,
         size: size.value,
@@ -1039,14 +1075,13 @@ async function loadProducts() {
       return
     }
 
-    const onlySku = form.nameModes.length === 0 && form.skuModes.length > 0
     const resp = onlySku
       ? await searchProductsBySku({
           sku: query,
           producerId: form.producerIds[0],
-          productGroupIds: form.productGroupIds,
-          productCriteria,
-          searchMode: form.skuModes.length === 1 ? form.skuModes[0] : 'Full',
+          productGroupIds: filters.productGroupIds,
+          productCriteria: filters.productCriteria,
+          searchMode,
           page: page.value,
           size: size.value,
           sortBy: productSortBy.value,
@@ -1054,8 +1089,8 @@ async function loadProducts() {
       : await searchProducts({
           query: query || undefined,
           producerId: form.producerIds[0],
-          productGroupIds: form.productGroupIds,
-          productCriteria,
+          productGroupIds: filters.productGroupIds,
+          productCriteria: filters.productCriteria,
           page: page.value,
           size: size.value,
           sortBy: productSortBy.value,

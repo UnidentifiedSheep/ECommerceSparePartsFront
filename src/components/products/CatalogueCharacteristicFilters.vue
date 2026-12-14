@@ -11,10 +11,10 @@
     />
     <p v-if="facetError" class="facet-status" role="status">
       {{ t('products.criteria.facetsError') }}
-      <el-button text size="small" @click="facetsRetry++">{{ t('products.criteria.retry') }}</el-button>
+      <el-button text size="small" @click="emit('retryFacets')">{{ t('products.criteria.retry') }}</el-button>
     </p>
-    <p v-else-if="facetsLoading" class="facet-status" role="status">{{ t('products.criteria.loading') }}</p>
-    <p v-else-if="!visibleFacets.length" class="facet-status">{{ t('products.criteria.noCharacteristics') }}</p>
+    <p v-else-if="facetsLoading && !facets.length" class="facet-status" role="status">{{ t('products.criteria.loading') }}</p>
+    <p v-else-if="!facetsLoading && !visibleFacets.length" class="facet-status">{{ t('products.criteria.noCharacteristics') }}</p>
     <div v-for="facet in visibleFacets" :key="facet.characteristic.id" class="facet">
       <button
         type="button"
@@ -54,7 +54,15 @@
           </p>
           <p v-else-if="valuesLoading" class="facet-status" role="status">{{ t('products.criteria.loading') }}</p>
           <p v-else-if="!visibleValues.length" class="facet-status">{{ t('products.criteria.noValues') }}</p>
-          <div v-if="visibleValues.length" class="facet-values">
+          <div
+            v-if="visibleValues.length"
+            ref="valueLists"
+            class="facet-values"
+            role="group"
+            :aria-label="facet.characteristic.name"
+            @keydown.up.prevent="focusAdjacentValue($event, -1)"
+            @keydown.down.prevent="focusAdjacentValue($event, 1)"
+          >
             <label v-for="option in visibleValues" :key="option.value" class="facet-value">
               <input
                 type="checkbox"
@@ -81,7 +89,7 @@
 
 <script setup lang="ts">
 import { ArrowDown, ArrowUp, Search } from '@element-plus/icons-vue'
-import { computed, ref, useId, watch } from 'vue'
+import { computed, ref, useId, useTemplateRef, watch } from 'vue'
 import type { CatalogueProductFilterInput } from '@/graphql/generated/graphql.ts'
 import {
   characteristicCriteriaValues,
@@ -91,7 +99,6 @@ import {
   type CriteriaRangeDraft,
 } from '@/models/productCriteriaModel.ts'
 import {
-  getCatalogueCharacteristicFacets,
   getCatalogueCharacteristicValues,
   type CatalogueCharacteristicFacet,
   type CatalogueCharacteristicValue,
@@ -99,25 +106,28 @@ import {
 import { useI18n } from '@/i18n'
 import CatalogueCharacteristicRange from './CatalogueCharacteristicRange.vue'
 
-const props = defineProps<{ filter: CatalogueProductFilterInput | null }>()
+const props = defineProps<{
+  filter: CatalogueProductFilterInput | null
+  facets: CatalogueCharacteristicFacet[]
+  facetsLoading: boolean
+  facetError: boolean
+}>()
+const emit = defineEmits<{ retryFacets: [] }>()
 const rows = defineModel<CharacteristicCriteriaDraft[]>({ required: true })
 const { locale, t } = useI18n()
 const listId = useId()
 const search = ref('')
 const valueSearch = ref('')
 const openId = ref<number | null>(null)
-const facets = ref<CatalogueCharacteristicFacet[]>([])
+const valueLists = useTemplateRef<HTMLElement[]>('valueLists')
 const values = ref<CatalogueCharacteristicValue[]>([])
 const totalValues = ref(0)
-const facetsLoading = ref(false)
 const valuesLoading = ref(false)
-const facetError = ref(false)
 const valuesError = ref(false)
-const facetsRetry = ref(0)
 const valuesRetry = ref(0)
 
 const rowsById = computed(() => new Map(rows.value.map((row) => [row.characteristicId, row])))
-const activeFacet = computed(() => facets.value.find((facet) => facet.characteristic.id === openId.value))
+const activeFacet = computed(() => props.facets.find((facet) => facet.characteristic.id === openId.value))
 const activeRow = computed(() => rowsById.value.get(openId.value ?? undefined))
 const activeRange = computed<CriteriaRangeDraft>(() => activeRow.value?.operation === 'range'
   ? { min: activeRow.value.min, max: activeRow.value.max }
@@ -127,7 +137,7 @@ const selectedValues = computed(() => activeRow.value?.operation === 'values'
   : [])
 const visibleFacets = computed(() => {
   const term = search.value.trim().toLocaleLowerCase(locale.value)
-  return facets.value.filter(({ characteristic }) => rowsById.value.has(characteristic.id)
+  return props.facets.filter(({ characteristic }) => rowsById.value.has(characteristic.id)
     || characteristic.name.toLocaleLowerCase(locale.value).includes(term))
 })
 const valueOptions = computed(() => {
@@ -155,31 +165,6 @@ const valuesFilter = computed<CatalogueProductFilterInput | null>(() => {
   }
 })
 
-watch([() => JSON.stringify(props.filter), facetsRetry], (_, __, onCleanup) => {
-  const filter = props.filter
-  if (!filter) {
-    facetsLoading.value = false
-    return
-  }
-  facetError.value = false
-  facetsLoading.value = true
-  let current = true
-  const timer = setTimeout(async () => {
-    try {
-      const result = await getCatalogueCharacteristicFacets(filter)
-      if (current) facets.value = result
-    } catch {
-      if (current) facetError.value = true
-    } finally {
-      if (current) facetsLoading.value = false
-    }
-  }, 300)
-  onCleanup(() => {
-    current = false
-    clearTimeout(timer)
-  })
-}, { immediate: true })
-
 watch([openId, () => JSON.stringify(valuesFilter.value), valuesRetry], (_, previous, onCleanup) => {
   const characteristicId = openId.value
   const filter = valuesFilter.value
@@ -191,25 +176,40 @@ watch([openId, () => JSON.stringify(valuesFilter.value), valuesRetry], (_, previ
   valuesLoading.value = !!(characteristicId && filter)
   if (!characteristicId || !filter) return
 
-  let current = true
-  const timer = setTimeout(async () => {
-    try {
-      const result = await getCatalogueCharacteristicValues(characteristicId, filter)
-      if (current) {
-        values.value = result.values
-        totalValues.value = result.total
-      }
-    } catch {
-      if (current) valuesError.value = true
-    } finally {
-      if (current) valuesLoading.value = false
-    }
-  }, 150)
-  onCleanup(() => {
-    current = false
-    clearTimeout(timer)
-  })
+  const request = new AbortController()
+  onCleanup(() => request.abort())
+  void getCatalogueCharacteristicValues(characteristicId, filter, request.signal)
+    .then((result) => {
+      if (request.signal.aborted) return
+      values.value = result.values
+      totalValues.value = result.total
+    })
+    .catch(() => {
+      if (!request.signal.aborted) valuesError.value = true
+    })
+    .finally(() => {
+      if (!request.signal.aborted) valuesLoading.value = false
+    })
 })
+
+watch(valueSearch, () => {
+  const list = valueLists.value?.[0]
+  if (list) list.scrollTop = 0
+}, { flush: 'post' })
+
+function focusAdjacentValue(event: KeyboardEvent, direction: -1 | 1) {
+  const list = event.currentTarget as HTMLElement
+  const options = Array.from(list.querySelectorAll<HTMLInputElement>('input:not(:disabled)'))
+  const index = options.findIndex((option) => option === event.target)
+  const next = options[index + direction]
+  if (!next) return
+
+  next.focus({ preventScroll: true })
+  const bounds = list.getBoundingClientRect()
+  const row = next.parentElement?.getBoundingClientRect() ?? next.getBoundingClientRect()
+  if (row.top < bounds.top) list.scrollTop += row.top - bounds.top
+  else if (row.bottom > bounds.bottom) list.scrollTop += row.bottom - bounds.bottom
+}
 
 function toggleFacet(id: number) {
   openId.value = openId.value === id ? null : id
@@ -295,7 +295,13 @@ function toggleValue(value: string) {
 }
 .facet-toggle .is-filtered { color: var(--el-color-primary); font-weight: 600; }
 .facet-body { display: grid; min-width: 0; gap: 4px; padding: 2px 2px 6px; }
-.facet-values { max-height: 144px; overflow: auto; overscroll-behavior: contain; }
+.facet-values {
+  max-block-size: 9rem;
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  touch-action: pan-y;
+}
 .facet-value {
   display: grid;
   min-height: 28px;

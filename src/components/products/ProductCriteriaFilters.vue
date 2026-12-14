@@ -1,10 +1,6 @@
 <template>
   <div class="product-criteria">
-    <CatalogueCharacteristicFilters
-      v-if="showFacets"
-      v-model="criteria.characteristics"
-      :filter="facetFilter"
-    />
+    <slot />
     <details class="product-criteria__advanced">
       <summary>{{ t('products.criteria.advanced') }}</summary>
       <div class="product-criteria__fields">
@@ -56,19 +52,14 @@
 
 <script setup lang="ts">
 import { Delete } from '@element-plus/icons-vue'
-import type { CatalogueProductFilterInput, DimensionUnit, WeightUnit } from '@/graphql/generated/graphql.ts'
+import type { DimensionUnit, WeightUnit } from '@/graphql/generated/graphql.ts'
 import { emptyCharacteristicCriteria, type ProductCriteriaDraft } from '@/models/productCriteriaModel.ts'
 import { dimensionMeasureUnitLabel } from '@/utils/measurementUnits.ts'
-import CatalogueCharacteristicFilters from '@/components/products/CatalogueCharacteristicFilters.vue'
 import CriteriaRangeFields from '@/components/products/CriteriaRangeFields.vue'
 import CharacteristicSelector from '@/components/selectors/CharacteristicSelector.vue'
 import { useI18n } from '@/i18n'
 
-defineProps<{
-  canViewCharacteristics: boolean
-  showFacets: boolean
-  facetFilter: CatalogueProductFilterInput | null
-}>()
+defineProps<{ canViewCharacteristics: boolean }>()
 const criteria = defineModel<ProductCriteriaDraft>({ required: true })
 const { t } = useI18n()
 const weightUnits: WeightUnit[] = ['GRAM', 'KILOGRAM', 'TONNE']
