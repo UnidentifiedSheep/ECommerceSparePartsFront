@@ -1,16 +1,19 @@
 <template>
   <div class="characteristic-range">
-    <el-slider
-      v-if="bounds.min < bounds.max"
-      v-model="slider"
-      range
-      size="small"
-      :max="sliderSteps"
-      :format-tooltip="formatBound"
-      :range-start-label="`${label} · ${t('products.criteria.from')}`"
-      :range-end-label="`${label} · ${t('products.criteria.to')}`"
-      @change="commitSlider"
-    />
+    <div v-if="bounds.min < bounds.max" class="characteristic-range__slider">
+      <small>{{ formatNumber(bounds.min) }}</small>
+      <el-slider
+        v-model="slider"
+        range
+        size="small"
+        :max="sliderSteps"
+        :format-tooltip="formatBound"
+        :range-start-label="`${label} · ${t('products.criteria.from')}`"
+        :range-end-label="`${label} · ${t('products.criteria.to')}`"
+        @change="commitSlider"
+      />
+      <small>{{ formatNumber(bounds.max) }}</small>
+    </div>
     <div class="characteristic-range__fields">
       <el-input-number
         :model-value="range.min"
@@ -90,7 +93,9 @@ function updateBound(key: keyof CriteriaRangeDraft, value: number | undefined) {
 
 <style scoped>
 .characteristic-range { display: grid; gap: 2px; min-width: 0; }
-.characteristic-range .el-slider { width: auto; margin: 0 8px; }
+.characteristic-range__slider { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.characteristic-range__slider .el-slider { width: auto; margin: 0 5px; }
+.characteristic-range__slider small { color: var(--el-text-color-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
 .characteristic-range__fields { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 5px; }
 .characteristic-range__fields .el-input-number { width: 100%; }
 .characteristic-range__fields span { color: var(--el-text-color-secondary); }
