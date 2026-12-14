@@ -143,7 +143,12 @@
             v-model:open="characteristicsFiltersOpen"
             :title="t('products.criteria.title')"
           >
-            <ProductCriteriaFilters v-model="form.criteria" :can-view-characteristics="canViewCharacteristics" />
+            <ProductCriteriaFilters
+              v-model="form.criteria"
+              :can-view-characteristics="canViewCharacteristics"
+              :show-facets="characteristicsFiltersOpen && (!isMobileViewport || !mobileSearchCollapsed) && canLoadCharacteristicFacets"
+              :facet-filter="characteristicFacetFilter"
+            />
           </ProductFilterSection>
 
           <p v-if="searchValidationMessage" class="catalogue-search-validation">{{ searchValidationMessage }}</p>
@@ -417,6 +422,7 @@ import {
   type CatalogueCandidateSearchModel,
   type SearchMatchType,
   type SearchTarget,
+  catalogueProductFilter,
   searchCatalogue,
   searchProducts,
   searchProductsBySku,
@@ -523,6 +529,21 @@ const form = reactive<ProductSearchForm>({
   producerIds: [],
   productGroupIds: [],
   criteria: emptyProductCriteria(),
+})
+
+const canLoadCharacteristicFacets = computed(() => hasPermission('ARTICLES_GET_MAIN') && form.targets.includes('Products'))
+const characteristicFacetFilter = computed(() => {
+  if (!canLoadCharacteristicFacets.value || searchValidationMessage.value) return null
+  const onlySku = form.nameModes.length === 0 && form.skuModes.length > 0
+  return catalogueProductFilter({
+    query: form.query,
+    fields: canReviewCandidates.value
+      ? { sku: form.skuModes, name: form.nameModes }
+      : onlySku ? { sku: form.skuModes.length === 1 ? form.skuModes : undefined, name: [] } : undefined,
+    producerIds: form.producerIds,
+    productGroupIds: form.productGroupIds,
+    productCriteria: toProductCriteriaInput(form.criteria),
+  })
 })
 
 const searchMatchTypes: SearchMatchType[] = ['Exact', 'StartsWith', 'Contains', 'Fuzzy']

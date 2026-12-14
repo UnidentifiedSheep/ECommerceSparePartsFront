@@ -9,6 +9,7 @@ import {
 } from '@/services/graphql/products.ts'
 import type {
   CandidateMappingStatus,
+  CatalogueProductFilterInput,
   ProductSearchCriteriaInput,
   SearchMatchType as GraphqlSearchMatchType,
 } from '@/graphql/generated/graphql.ts'
@@ -115,6 +116,19 @@ function toGraphqlSearchMatchTypes(values: SearchMatchType[] | undefined) {
   return values?.map((value) => graphqlSearchMatchTypes[value])
 }
 
+export function catalogueProductFilter(
+  request: Pick<SearchCatalogueRequest, 'query' | 'fields' | 'producerIds' | 'productGroupIds' | 'productCriteria'>,
+) {
+  return {
+    query: request.query?.trim() || undefined,
+    skuModes: toGraphqlSearchMatchTypes(request.fields?.sku),
+    nameModes: toGraphqlSearchMatchTypes(request.fields?.name),
+    producerIds: request.producerIds ?? [],
+    productGroupIds: request.productGroupIds ?? [],
+    productCriteria: request.productCriteria,
+  } satisfies CatalogueProductFilterInput
+}
+
 export async function searchProducts(req: SearchProductsRequest): Promise<SearchProductsResponse> {
   return searchProductsGraphql({
     storageCode: req.storageCode,
@@ -151,15 +165,10 @@ export async function searchProductsBySku(req: SearchProductsBySkuRequest): Prom
 export async function searchCatalogue(req: SearchCatalogueRequest): Promise<SearchCatalogueResponse> {
   return searchCatalogueGraphql({
     storageCode: req.storageCode,
-    query: req.query?.trim() || undefined,
+    ...catalogueProductFilter(req),
     targets: (req.targets ?? ['Products']).map((target) => (
       target === 'Products' ? 'PRODUCTS' : 'CATALOGUE_CANDIDATES'
     )),
-    skuModes: toGraphqlSearchMatchTypes(req.fields?.sku),
-    nameModes: toGraphqlSearchMatchTypes(req.fields?.name),
-    producerIds: req.producerIds ?? [],
-    productGroupIds: req.productGroupIds ?? [],
-    productCriteria: req.productCriteria,
     candidateMappingStatus: req.candidateMappingStatus ?? 'UNMAPPED',
     includeHighlights: req.includeHighlights ?? false,
     page: req.page,

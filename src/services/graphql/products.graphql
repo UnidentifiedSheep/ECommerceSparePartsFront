@@ -131,6 +131,25 @@ query ProductGroupsByIds($ids: [Int!]!) {
   productGroups { byIds(ids: $ids) { id name normalizedName } }
 }
 
+query CatalogueCharacteristicFacets($filter: CatalogueProductFilterInput!) {
+  catalogue {
+    characteristics(filter: $filter) {
+      characteristic { id name }
+      productCount
+      numeric { min max }
+    }
+  }
+}
+
+query CatalogueCharacteristicValues($characteristicId: Int!, $filter: CatalogueProductFilterInput!) {
+  catalogue {
+    characteristicValues(characteristicId: $characteristicId, filter: $filter) {
+      total
+      values { value productCount }
+    }
+  }
+}
+
 query CharacteristicsSearch($input: SearchCharacteristicsInput!) {
   characteristics { search(input: $input) { id name normalizedName } }
 }
