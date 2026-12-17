@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseProductImport, normalizedImportSku } from '@/models/productGroupImport'
-import { executeProductImport, executeProductCreation, resolveImportGroups } from './productGroupImport'
+import { matchImportProducer, executeProductImport, executeProductCreation, resolveImportGroups } from './productGroupImport'
 import { parsePurchaseImport } from '@/models/purchaseJsonImport'
 import { resolveImportReferences } from '@/services/api/productImport'
 import { createProducts, createProductCrosses } from '@/services/api/products'
@@ -33,6 +33,20 @@ beforeEach(() => {
 })
 
 describe('product group import execution', () => {
+  it('matches unknown aliases in the same supplier only and preserves existing matches', async () => {
+    const groups = input([
+      [{ sku: 'ONE', producer: 'UNKNOWN' }, { sku: 'TWO', producer: 'UNKNOWN' }],
+      [{ sku: 'THREE', producer: 'UNKNOWN' }],
+      [{ sku: 'FOUR', producer: 'UNKNOWN' }],
+    ])
+    groups[2]!.supplier = 'Tmtr'
+    groups[0]!.rows[1]!.producerId = 1
+    await matchImportProducer(groups, groups[0]!.rows[0]!, 2)
+    expect(groups.flatMap(group => group.rows.map(row => row.producerId))).toEqual([2, 1, 2, undefined])
+    expect(resolveImportReferences).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(resolveImportReferences).mock.calls[0]![0].map(row => row.sku)).toEqual(['ONE', 'THREE'])
+  })
+
   it('prepares existing document products without create or cross permissions and without writes', async () => {
     database.set(key('OLD', 1), { id: 10, name: 'Existing' })
     database.set(key('OTHER', 1), { id: 11, name: 'Another' })

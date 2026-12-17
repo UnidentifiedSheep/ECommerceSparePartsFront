@@ -15,10 +15,6 @@
           <p>{{ t('purchases.createDescription') }}</p>
         </div>
         <div class="purchase-heading-actions">
-          <el-dropdown v-if="canImportJson" trigger="click" placement="bottom-end">
-            <el-button :icon="MoreFilled" :disabled="isSaving || jsonImportOpen" :aria-label="t('common.labels.actions')" circle text />
-            <template #dropdown><el-dropdown-menu><el-dropdown-item :disabled="!form.currencyId || !form.storageCode" @click="jsonImportOpen = true">{{ t('purchases.jsonImport.title') }}</el-dropdown-item></el-dropdown-menu></template>
-          </el-dropdown>
           <el-button :icon="Close" :disabled="isSaving || jsonImportOpen" :aria-label="t('common.actions.close')" circle text @click="closeGuard.requestClose" />
         </div>
       </div>
@@ -56,7 +52,7 @@
       </aside>
 
       <el-form label-position="top" class="purchase-form" :disabled="isSaving">
-        <section class="purchase-section purchase-section--main">
+        <section v-show="!jsonImportOpen" class="purchase-section purchase-section--main">
           <div class="section-header">
             <div>
               <div class="section-title">{{ t('purchases.parameters') }}</div>
@@ -110,15 +106,29 @@
           </div>
         </section>
 
-        <section class="purchase-section document-positions">
+        <section v-if="jsonImportOpen && selectedCurrency && form.storageCode" class="purchase-section">
+          <PurchaseJsonImportPanel v-model="jsonImportOpen" :initial-text="pastedText" :empty="!form.items.length"
+            :storage-code="form.storageCode" :currency="selectedCurrency" :currencies="currencies"
+            @currency="form.currencyId = $event" @import="addImportedItems" />
+        </section>
+        <section v-else class="purchase-section document-positions">
           <div class="section-header">
             <div>
               <div class="section-title">{{ t('purchases.positions') }}</div>
               <div class="section-subtitle">{{ itemsSummary }}</div>
             </div>
-            <el-button data-add-product :icon="Plus" type="primary" @click="productSelectorOpen = true">
-              {{ t('purchases.addProduct') }}
-            </el-button>
+            <div class="position-actions">
+              <el-button data-add-product :icon="Plus" type="primary" @click="productSelectorOpen = true">
+                {{ t('purchases.addProduct') }}
+              </el-button>
+              <el-button v-if="canImportJson" :disabled="!form.storageCode || !selectedCurrency" @click="openImport()">
+                {{ t('purchases.jsonImport.paste') }}
+              </el-button>
+            </div>
+          </div>
+          <div v-if="importedItems.length" class="import-notice" role="status">
+            {{ t('purchases.jsonImport.added', { count: importedItems.length, amount: importedAmount }) }}
+            <el-button link type="primary" @click="undoImport">{{ t('purchases.jsonImport.undo') }}</el-button>
           </div>
 
           <div v-if="form.items.length === 0" class="empty-items">
@@ -129,7 +139,7 @@
           <div v-else class="items-list">
             <article
               v-for="(item, index) in form.items"
-              :key="item.product?.id ?? index"
+              :key="index"
               class="purchase-item"
               :data-line-index="index"
             >
@@ -169,7 +179,7 @@
       </el-form>
     </div>
 
-    <template #footer>
+    <template v-if="!jsonImportOpen" #footer>
       <div class="dialog-footer">
         <div class="footer-total">
           <span>{{ t('purchases.totalAmount') }}</span>
@@ -194,18 +204,18 @@
       :save="save"
     />
     <ProductSelectorDialog v-model="productSelectorOpen" :storage-code="form.storageCode" default-stock-sort @select="addProduct" @closed="lineNavigation.focusPending" />
-    <PurchaseJsonImportDialog v-model="jsonImportOpen" :storage-code="form.storageCode" :currency="selectedCurrency" @import="addImportedItems" />
   </el-dialog>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
+import { useEventListener } from '@vueuse/core'
 import { useDocumentLineNavigation } from '@/composables/useDocumentLineNavigation'
-import { Check, Close, Delete, MoreFilled, Plus } from '@element-plus/icons-vue'
+import { Check, Close, Delete, Plus } from '@element-plus/icons-vue'
 import { ElNotification } from 'element-plus'
 import DocumentPaymentDialog from '@/components/common/DocumentPaymentDialog.vue'
 import ProductSelectorDialog from '@/components/selectors/ProductSelectorDialog.vue'
-import PurchaseJsonImportDialog from '@/components/purchases/PurchaseJsonImportDialog.vue'
+import PurchaseJsonImportPanel from '@/components/purchases/PurchaseJsonImportPanel.vue'
 import OrganizationSelector from '@/components/selectors/OrganizationSelector.vue'
 import type { CurrencyModel } from '@/models/currencyModel.ts'
 import type { ProductSearchModel } from '@/models/productSearchModel.ts'
@@ -243,6 +253,9 @@ const productSelectorOpen = ref(false)
 const lineNavigation = useDocumentLineNavigation(() => productSelectorOpen.value)
 const lineNavigationRoot = lineNavigation.root
 const jsonImportOpen = ref(false)
+const pastedText = ref('')
+const importedItems = ref<CreatePurchaseItemForm[]>([])
+const importedAmount = computed(() => formatCurrency(importedItems.value.reduce((sum, item) => sum + item.count * item.price, 0), selectedCurrency.value?.currencySign))
 const isSaving = ref(false)
 const paymentOpen = ref(false)
 
@@ -292,10 +305,35 @@ const closeGuard = useDialogGuard(isOpen, computed(() => isSaving.value || jsonI
 
 function addImportedItems(rows: Array<{ product: ProductSearchModel; count: number; price: number }>) {
   if (isSaving.value || !canImportJson.value || !form.currencyId || !form.storageCode) return
-  form.items.push(...rows.map(row => ({ product: row.product, count: row.count, price: row.price, comment: '' })))
+  importedItems.value = rows.map(row => ({ product: row.product, count: row.count, price: row.price, comment: '' }))
+  form.items.push(...importedItems.value)
 }
 
+function undoImport() {
+  const batch = new Set(importedItems.value)
+  form.items = form.items.filter(item => !batch.has(item))
+  importedItems.value = []
+}
+
+function openImport(text = '') {
+  if (!canImportJson.value || isSaving.value || !selectedCurrency.value || !form.storageCode) return
+  pastedText.value = text
+  jsonImportOpen.value = true
+}
+
+useEventListener(document, 'paste', event => {
+  if (!isOpen.value || jsonImportOpen.value || productSelectorOpen.value || paymentOpen.value || event.defaultPrevented) return
+  if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest('input, textarea, [role="textbox"]'))) return
+  const text = event.clipboardData?.getData('text/plain').trim()
+  if (!text?.startsWith('{')) return
+  openImport(text)
+  if (jsonImportOpen.value) event.preventDefault()
+})
+
 function resetForm() {
+  importedItems.value = []
+  pastedText.value = ''
+  jsonImportOpen.value = false
   form.supplier = undefined
   form.currencyId = resolveDefaultCurrencyId(props.currencies)
   form.storageCode = props.storages.length === 1 ? props.storages[0]!.code : undefined
@@ -315,7 +353,8 @@ function addProduct(product: ProductSearchModel) {
 }
 
 function removeItem(index: number) {
-  form.items.splice(index, 1)
+  const [removed] = form.items.splice(index, 1)
+  importedItems.value = importedItems.value.filter(item => item !== removed)
 }
 
 function formatCurrency(value: number, sign?: string) {
@@ -372,5 +411,8 @@ watch(() => props.storages.length, () => {
 <style scoped src="@/assets/create-purchase-dialog.css"></style>
 <style scoped src="@/assets/document-positions.css"></style>
 <style scoped>
+.position-actions, .import-notice { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.position-actions .el-button { margin: 0; }
+.import-notice { margin-bottom: 12px; font-size: 13px; color: var(--el-text-color-regular); }
 .purchase-heading-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 </style>
