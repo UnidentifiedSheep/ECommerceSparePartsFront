@@ -251,6 +251,23 @@ query ProductContents($id: Int!) {
   products { byId(id: $id) { id contents { quantity product { ...ProductListFields images } } } }
 }
 
+query ProductParents($id: Int!) {
+  products { byId(id: $id) { id parents { quantity product { ...ProductListFields images } } } }
+}
+
+query ProductDonors($id: Int!) {
+  products {
+    byId(id: $id) {
+      id
+      donors {
+        child { id }
+        parent { ...ProductListFields images }
+        quantity
+      }
+    }
+  }
+}
+
 query ResolveProductReferences($references: [ProductReferenceInput!]!) {
   products {
     resolve(references: $references) {

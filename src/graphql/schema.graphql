@@ -1275,7 +1275,9 @@ type Product {
   alsoBought: [Product!]! @cost(weight: "10")
   availableStock(input: ProductAvailableStocksInput!): Int! @cost(weight: "10")
   characteristics: [ProductCharacteristic!]! @cost(weight: "10")
-  contents: [ProductContent!]! @cost(weight: "10")
+  contents: [ProductLink!]! @cost(weight: "10")
+  parents: [ProductLink!]! @cost(weight: "10")
+  donors: [ProductDonorLink!]! @cost(weight: "10")
   crosses(input: ProductCrossesInput!): [Product!]! @cost(weight: "10")
   description: String @cost(weight: "10")
   eans: [String!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
@@ -1314,7 +1316,13 @@ input ProductCharacteristicCriteriaInput {
   exists: Boolean
 }
 
-type ProductContent {
+type ProductDonorLink {
+  child: Product!
+  parent: Product!
+  quantity: Int!
+}
+
+type ProductLink {
   quantity: Int!
   product: Product!
 }

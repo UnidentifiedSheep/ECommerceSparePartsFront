@@ -165,6 +165,10 @@
             />
           </el-tab-pane>
 
+          <el-tab-pane v-for="relation in relationTabs" :key="relation" :label="t(`products.details.${relation}`)" :name="relation" lazy>
+            <ProductRelationsPanel v-if="activeTab === relation" :key="product.id" :product-id="product.id" :relation="relation" />
+          </el-tab-pane>
+
           <el-tab-pane :label="t('products.details.alsoBought')" name="also-bought" lazy>
             <ProductAlsoBoughtPanel v-if="activeTab === 'also-bought'" :key="product.id" :product-id="product.id" />
           </el-tab-pane>
@@ -282,6 +286,7 @@ import EditProductStorageContentDialog from '@/components/products/EditProductSt
 import ProductCharacteristicDialog from '@/components/products/ProductCharacteristicDialog.vue'
 import ProductCharacteristicsPanel from '@/components/products/ProductCharacteristicsPanel.vue'
 import ProductContentDialog from '@/components/products/ProductContentDialog.vue'
+import ProductRelationsPanel from '@/components/products/ProductRelationsPanel.vue'
 import ProductContentPanel from '@/components/products/ProductContentPanel.vue'
 import ProductMergeDialog from '@/components/products/ProductMergeDialog.vue'
 import { useAnalysisJob } from '@/composables/useAnalysisJob'
@@ -328,7 +333,8 @@ import { groupCatalogueCandidateNames, type CatalogueNameGroup } from '@/utils/c
 import { useMultiSort } from '@/composables/useMultiSort.ts'
 import { createProductEanGraphql, deleteProductEanGraphql } from '@/services/graphql/products.ts'
 
-type ProductTab = 'crosses' | 'storage' | 'content' | 'eans' | 'history' | 'also-bought'
+const relationTabs = ['parents', 'donors'] as const
+type ProductTab = typeof relationTabs[number] | 'crosses' | 'storage' | 'content' | 'eans' | 'history' | 'also-bought'
 
 const route = useRoute()
 const router = useRouter()
@@ -345,7 +351,7 @@ const storageContent = ref<StorageContentModel[]>([])
 const productContent = ref<ProductContentModel[]>([])
 const alternativeProductNames = ref<CatalogueNameGroup[]>([])
 const activeTab = ref<ProductTab>('crosses')
-const loadedTabs = ref<Record<Exclude<ProductTab, 'also-bought'>, boolean>>({
+const loadedTabs = ref<Record<Exclude<ProductTab, 'also-bought' | typeof relationTabs[number]>, boolean>>({
   crosses: false,
   storage: false,
   content: false,
@@ -828,7 +834,7 @@ async function loadProductContent() {
 }
 
 async function ensureTabLoaded(tab: ProductTab, force = false) {
-  if (tab === 'also-bought') return
+  if (tab === 'also-bought' || tab === 'parents' || tab === 'donors') return
   if (loadedTabs.value[tab] && !force) return
   if (tab === 'crosses' && !await loadCrosses()) return
   if (tab === 'storage') await loadStorageContent()

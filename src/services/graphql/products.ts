@@ -40,6 +40,8 @@ import {
   ProductByIdDocument,
   ProductAlsoBoughtDocument,
   ProductContentsDocument,
+  ProductParentsDocument,
+  ProductDonorsDocument,
   ProductCrossesDocument,
   ProductPairDocument,
   StorageContentsSearchDocument,
@@ -666,6 +668,33 @@ export async function getProductContentsGraphql(productId: number): Promise<Prod
   return (response.data.products.byId?.contents ?? []).map((item) => ({
     quantity: item.quantity,
     product: mapProduct(item.product),
+  }))
+}
+
+export async function getProductParentsGraphql(productId: number, signal?: AbortSignal) {
+  const { data } = await operationRequest(graphqlClient.query({
+    query: ProductParentsDocument,
+    variables: { id: productId },
+    fetchPolicy: 'no-cache',
+    context: { fetchOptions: { signal }, queryDeduplication: false },
+  }))
+  return (data.products.byId?.parents ?? []).map(item => ({
+    quantity: item.quantity,
+    product: mapProduct(item.product),
+  }))
+}
+
+export async function getProductDonorsGraphql(productId: number, signal?: AbortSignal) {
+  const { data } = await operationRequest(graphqlClient.query({
+    query: ProductDonorsDocument,
+    variables: { id: productId },
+    fetchPolicy: 'no-cache',
+    context: { fetchOptions: { signal }, queryDeduplication: false },
+  }))
+  return (data.products.byId?.donors ?? []).map(item => ({
+    childId: item.child.id,
+    quantity: item.quantity,
+    product: mapProduct(item.parent),
   }))
 }
 
