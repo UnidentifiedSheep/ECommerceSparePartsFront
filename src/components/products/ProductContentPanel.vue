@@ -7,10 +7,11 @@
       </el-button>
     </div>
 
-    <el-table v-loading="loading" :data="content" :empty-text="t('products.details.noContent')">
+    <el-table v-loading="loading" :data="content" :row-key="rowKey" :empty-text="emptyText ?? t('products.details.noContent')">
       <el-table-column :label="t('common.labels.product')" :min-width="mobile ? 180 : 300">
         <template #default="{ row }">
           <div class="content-product">
+            <slot name="prefix" :row="row" />
             <button
               v-if="images(row).length"
               type="button"
@@ -92,9 +93,11 @@ const props = defineProps<{
   content: ProductContentModel[]
   loading: boolean
   summary: string
-  canCreate: boolean
-  canEdit: boolean
-  canDelete: boolean
+  emptyText?: string
+  rowKey?: string
+  canCreate?: boolean
+  canEdit?: boolean
+  canDelete?: boolean
 }>()
 
 const emit = defineEmits<{
