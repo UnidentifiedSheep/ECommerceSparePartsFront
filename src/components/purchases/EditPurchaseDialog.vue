@@ -18,7 +18,13 @@
       </div>
     </template>
 
-    <DocumentChangeNotice :change="conflict.change.value" :loading="reloadingDocument" @reload="reloadDocument" />
+    <DocumentChangeNotice
+      :change="conflict.change.value"
+      :check-failed="conflict.checkFailed.value"
+      :loading="reloadingDocument || conflict.checking.value"
+      @retry="conflict.verify"
+      @reload="reloadDocument"
+    />
     <div ref="lineNavigationRoot" class="purchase-dialog-body" @keydown="lineNavigation.onKeydown">
       <aside class="purchase-summary">
         <div class="summary-total">
@@ -194,6 +200,7 @@ import type { StorageModel } from '@/models/storageModel.ts'
 import { editPurchase, getPurchase, getPurchaseContent } from '@/services/api/purchases.ts'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import DocumentChangeNotice from '@/components/common/DocumentChangeNotice.vue'
+import { checkPurchaseEdit } from '@/services/graphql/documentEditCheck'
 import { useDocumentEditConflict } from '@/composables/useDocumentEditConflict'
 import { formatLocalDateTime, toLocalDateTimeInputValue } from '@/utils/dateTime.ts'
 import { resolveDefaultCurrencyId } from '@/utils/defaultCurrency.ts'
@@ -234,7 +241,12 @@ const lineNavigation = useDocumentLineNavigation(() => productSelectorOpen.value
 const lineNavigationRoot = lineNavigation.root
 const isSaving = ref(false)
 const reloadingDocument = ref(false)
-const conflict = useDocumentEditConflict('purchase', () => isOpen.value ? props.purchase?.id : undefined, () => isSaving.value)
+const conflict = useDocumentEditConflict(
+  'purchase',
+  () => isOpen.value ? props.purchase?.id : undefined,
+  () => isSaving.value,
+  () => checkPurchaseEdit(props.purchase!, props.content),
+)
 
 const form = reactive({
   currencyId: undefined as number | undefined,
@@ -274,7 +286,7 @@ const itemsSummary = computed(() => {
 })
 
 const canSave = computed(() => (
-  !conflict.change.value && !reloadingDocument.value &&
+  !conflict.change.value && !conflict.checking.value && !conflict.checkFailed.value && !reloadingDocument.value &&
   !!props.purchase
   && !!form.currencyId
   && form.purchaseDate !== ''

@@ -23,7 +23,13 @@
       </div>
     </template>
 
-    <DocumentChangeNotice :change="conflict.change.value" :loading="reloadingDocument" @reload="reloadDocument" />
+    <DocumentChangeNotice
+      :change="conflict.change.value"
+      :check-failed="conflict.checkFailed.value"
+      :loading="reloadingDocument || conflict.checking.value"
+      @retry="conflict.verify"
+      @reload="reloadDocument"
+    />
     <div ref="lineNavigationRoot" class="sale-dialog-body" @keydown="lineNavigation.onKeydown">
       <aside class="sale-summary">
         <div class="summary-total">
@@ -347,6 +353,7 @@ import { editSale, getSale, getSaleContent, type ProductSaleHistoryModel } from 
 import DocumentChangeNotice from '@/components/common/DocumentChangeNotice.vue'
 import { useDocumentLineNavigation } from '@/composables/useDocumentLineNavigation'
 import { productStockColor } from '@/utils/productStockColor'
+import { checkSaleEdit } from '@/services/graphql/documentEditCheck'
 import { useDocumentEditConflict } from '@/composables/useDocumentEditConflict'
 import { formatLocalDateTime, toLocalDateTimeInputValue } from '@/utils/dateTime.ts'
 import { resolveDefaultCurrencyId } from '@/utils/defaultCurrency.ts'
@@ -395,7 +402,13 @@ const historyPanelOpen = ref(false)
 const selectedHistoryItemIndex = ref<number | null>(null)
 const isSaving = ref(false)
 const reloadingDocument = ref(false)
-const conflict = useDocumentEditConflict('sale', () => isOpen.value ? props.sale?.id : undefined, () => isSaving.value)
+const conflict = useDocumentEditConflict(
+  'sale',
+  () => isOpen.value ? props.sale?.id : undefined,
+  () => isSaving.value,
+  () => checkSaleEdit(props.sale!),
+  () => props.sale?.rowVersion,
+)
 const isStockLoading = ref(false)
 const saleDiscount = ref(0)
 const isDiscountEditing = ref(false)
@@ -456,7 +469,7 @@ const itemsSummary = computed(() => {
 })
 
 const canSave = computed(() => (
-  !conflict.change.value && !reloadingDocument.value &&
+  !conflict.change.value && !conflict.checking.value && !conflict.checkFailed.value && !reloadingDocument.value &&
   !!props.sale
   && props.sale.state !== 'Deleted'
   && !!form.currencyId

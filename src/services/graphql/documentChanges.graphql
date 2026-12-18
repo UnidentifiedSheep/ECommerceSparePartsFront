@@ -16,3 +16,18 @@ subscription PurchaseUpdated {
 subscription PurchaseDeleted {
   onPurchaseDeleted { purchaseId }
 }
+
+query SaleEditVersion($id: UUID!) {
+  sales { byId(id: $id) { rowVersion state } }
+}
+
+query PurchaseEditSnapshot($id: UUID!) {
+  purchases {
+    byId(id: $id) {
+      currency { id }
+      purchaseDatetime
+      comment
+      contents { id product { id } count price comment }
+    }
+  }
+}
