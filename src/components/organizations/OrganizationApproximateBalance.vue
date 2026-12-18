@@ -1,5 +1,5 @@
 <template>
-  <el-tooltip v-if="balance !== null" :content="t('organizations.approximateBalance')" placement="top">
+  <el-tooltip v-if="balance !== null" :disabled="hideTooltip" :content="t('organizations.approximateBalance')" placement="top">
     <span
       class="organization-approximate-balance"
       :class="{
@@ -21,6 +21,7 @@ import { useI18n } from '@/i18n'
 
 const props = defineProps<{
   organization: OrganizationModel
+  hideTooltip?: boolean
 }>()
 
 const { locale, t } = useI18n()

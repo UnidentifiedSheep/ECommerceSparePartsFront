@@ -105,7 +105,7 @@
             </template>
             <template #default="{ row }">
               <div class="organization-balance-cell">
-                <OrganizationApproximateBalance :organization="row" />
+                <OrganizationApproximateBalance :organization="row" hide-tooltip />
                 <span v-if="row.approximateBalanceInBaseCurrency == null" class="organization-balance-empty">—</span>
               </div>
             </template>
