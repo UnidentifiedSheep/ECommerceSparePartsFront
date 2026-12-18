@@ -10,153 +10,90 @@
     </PageHeader>
 
     <div class="sales-content">
-      <section class="sales-toolbar">
-        <div>
-          <h2>{{ t('sales.searchTitle') }}</h2>
-          <p>{{ activeFiltersText }}</p>
-          <div v-if="selectedBuyerOrganizations.length || selectedProducts.length" class="filter-tags">
+      <DocumentSearchPanel
+        v-model:search="searchTerm"
+        v-model:expanded="filtersOpen"
+        :placeholder="selectedProducts.length > 0 ? t('sales.searchDisabledByProducts') : t('sales.searchPlaceholder')"
+        :search-disabled="selectedProducts.length > 0"
+        :filters-label="t('sales.filters')"
+        :summary="activeFiltersText"
+        :can-reset="activeFiltersCount > 0"
+        :unavailable="live.unavailable.value"
+        @reset="resetFilters"
+        @refresh="live.applyPending"
+      >
+        <div class="filter-field">
+          <span>{{ t('sales.addBuyer') }}</span>
+          <div>
+            <OrganizationSelector
+              @update:model-value="addBuyerFilter"
+              organization-only
+              :placeholder="t('sales.buyer')"
+            />
+          </div>
+        </div>
+
+        <label class="filter-field filter-field--period">
+          <span>{{ t('sales.period') }}</span>
+          <el-date-picker
+            v-model="dateRange"
+            type="datetimerange"
+            range-separator="—"
+            :start-placeholder="t('sales.start')"
+            :end-placeholder="t('sales.end')"
+            value-format="YYYY-MM-DDTHH:mm:ss.SSS"
+            class="w-full"
+          />
+        </label>
+
+        <label class="filter-field">
+          <span>{{ t('sales.currencies') }}</span>
+          <el-select
+            v-model="currencyIds"
+            multiple
+            collapse-tags
+            collapse-tags-tooltip
+            clearable
+            :placeholder="t('sales.allCurrencies')"
+            class="w-full"
+          >
+            <el-option
+              v-for="currency in currencies"
+              :key="currency.id"
+              :label="`${currency.name} (${currency.currencySign})`"
+              :value="currency.id"
+            />
+          </el-select>
+        </label>
+
+        <label class="filter-field">
+          <span>{{ t('sales.state') }}</span>
+          <el-select
+            v-model="saleStates"
+            multiple
+            collapse-tags
+            collapse-tags-tooltip
+            :placeholder="t('sales.allStates')"
+            class="w-full"
+          >
+            <el-option
+              v-for="option in saleStateOptions"
+              :key="option.value"
+              :label="option.label"
+              :value="option.value"
+            />
+          </el-select>
+        </label>
+
+        <div class="filter-field">
+          <span>{{ t('sales.saleProducts') }}</span>
+          <el-button plain @click="openProductFilterSelector">{{ t('sales.addProduct') }}</el-button>
+        </div>
+        <template #tags>
             <el-tag v-for="buyer in selectedBuyerOrganizations" :key="`organization-${buyer.id}`" closable @close="removeBuyerFilter(buyer.id)">{{ buyer.name }}</el-tag>
             <el-tag v-for="product in selectedProducts" :key="`product-${product.id}`" closable @close="removeProductFilter(product.id)">{{ product.sku || product.name }}</el-tag>
-          </div>
-        </div>
-        <div class="toolbar-actions">
-          <span v-if="live.unavailable.value" role="status">{{ t('common.live.unavailable') }}</span>
-          <el-badge :value="activeFiltersCount" :hidden="activeFiltersCount === 0">
-            <el-button size="large" plain @click="filtersDrawerOpen = true">{{ t('sales.filters') }}</el-button>
-          </el-badge>
-          <el-button size="large" type="primary" @click="live.applyPending">{{ t('common.actions.refresh') }}</el-button>
-        </div>
-      </section>
-
-      <el-drawer
-        v-model="filtersDrawerOpen"
-        :title="t('sales.filtersTitle')"
-        direction="rtl"
-        size="min(440px, 100vw)"
-        class="sale-filters-drawer"
-      >
-        <div class="drawer-content">
-          <div class="drawer-body">
-            <section class="drawer-section">
-              <div class="drawer-section-title">{{ t('sales.periodAndSearch') }}</div>
-              <label class="filter-field">
-                <span>{{ t('sales.period') }}</span>
-                <el-date-picker
-                  v-model="dateRange"
-                  type="datetimerange"
-                  range-separator="—"
-                  :start-placeholder="t('sales.start')"
-                  :end-placeholder="t('sales.end')"
-                  value-format="YYYY-MM-DDTHH:mm:ss.SSS"
-                  class="w-full"
-                />
-              </label>
-
-              <label class="filter-field">
-                <span>{{ t('common.labels.search') }}</span>
-                <el-input
-                  v-model="searchTerm"
-                  clearable
-                  :disabled="selectedProducts.length > 0"
-                  :placeholder="selectedProducts.length > 0 ? t('sales.searchDisabledByProducts') : t('sales.searchPlaceholder')"
-                />
-              </label>
-            </section>
-
-            <section class="drawer-section">
-              <div class="drawer-section-title">{{ t('sales.currencies') }}</div>
-              <label class="filter-field">
-                <span>{{ t('sales.currencies') }}</span>
-                <el-select
-                  v-model="currencyIds"
-                  multiple
-                  collapse-tags
-                  collapse-tags-tooltip
-                  clearable
-                  :placeholder="t('sales.allCurrencies')"
-                  class="w-full"
-                >
-                  <el-option
-                    v-for="currency in currencies"
-                    :key="currency.id"
-                    :label="`${currency.name} (${currency.currencySign})`"
-                    :value="currency.id"
-                  />
-                </el-select>
-              </label>
-            </section>
-
-            <section class="drawer-section">
-              <div class="drawer-section-title">{{ t('sales.state') }}</div>
-              <label class="filter-field">
-                <span>{{ t('sales.state') }}</span>
-                <el-select
-                  v-model="saleStates"
-                  multiple
-                  collapse-tags
-                  collapse-tags-tooltip
-                  :placeholder="t('sales.allStates')"
-                  class="w-full"
-                >
-                  <el-option
-                    v-for="option in saleStateOptions"
-                    :key="option.value"
-                    :label="option.label"
-                    :value="option.value"
-                  />
-                </el-select>
-              </label>
-            </section>
-
-            <section class="drawer-section">
-              <div class="drawer-section-title">{{ t('sales.buyers') }}</div>
-              <div class="filter-field">
-                <span>{{ t('sales.addBuyer') }}</span>
-                <div class="picker-row">
-                  <OrganizationSelector
-                    @update:model-value="addBuyerFilter"
-                    organization-only
-                    :placeholder="t('sales.buyer')"
-                  />
-                </div>
-                <div v-if="selectedBuyerOrganizations.length > 0" class="filter-tags">
-                  <el-tag
-                    v-for="buyer in selectedBuyerOrganizations"
-                    :key="buyer.id"
-                    closable
-                    @close="removeBuyerFilter(buyer.id)"
-                  >
-                    {{ buyer.name }}
-                  </el-tag>
-                </div>
-              </div>
-            </section>
-
-            <section class="drawer-section">
-              <div class="drawer-section-title">{{ t('sales.exactProducts') }}</div>
-              <div class="filter-field">
-                <span>{{ t('sales.saleProducts') }}</span>
-                <el-button plain @click="openProductFilterSelector">{{ t('sales.addProduct') }}</el-button>
-                <div v-if="selectedProducts.length > 0" class="filter-tags">
-                  <el-tag
-                    v-for="product in selectedProducts"
-                    :key="product.id"
-                    closable
-                    @close="removeProductFilter(product.id)"
-                  >
-                    {{ product.sku || product.name }}
-                  </el-tag>
-                </div>
-              </div>
-            </section>
-          </div>
-
-          <div class="drawer-footer">
-            <el-button @click="resetFilters">{{ t('common.actions.reset') }}</el-button>
-            <el-button type="primary" @click="applyDrawerFilters">{{ t('sales.apply') }}</el-button>
-          </div>
-        </div>
-      </el-drawer>
+        </template>
+      </DocumentSearchPanel>
 
       <div class="sales-workspace">
         <section class="sales-list-panel">
@@ -267,6 +204,7 @@
 </template>
 
 <script setup lang="ts">
+import DocumentSearchPanel from '@/components/common/DocumentSearchPanel.vue'
 import { useSelectionDebounce } from '@/composables/useSelectionDebounce'
 import { useLiveDocumentList } from '@/composables/useLiveDocumentList'
 import { useTableArrowNavigation } from '@/composables/useTableArrowNavigation'
@@ -335,7 +273,7 @@ const isSettingCurrentSale = ref(false)
 const createSaleDialogOpen = ref(false)
 const editSaleDialogOpen = ref(false)
 const productSelectorOpen = ref(false)
-const filtersDrawerOpen = ref(false)
+const filtersOpen = ref(false)
 const deletingSaleId = ref<string>()
 const editingSaleId = ref<string>()
 const saleToEdit = ref<SaleModel>()
@@ -363,11 +301,16 @@ const activeFiltersCount = computed(() => (
   + selectedProducts.value.length
   + (searchTerm.value?.trim() ? 1 : 0)
 ))
-const activeFiltersText = computed(() => (
-  activeFiltersCount.value === 0
-    ? t('sales.shownAll')
-    : t('sales.activeFilters', { count: activeFiltersCount.value })
-))
+const activeFiltersText = computed(() => {
+  const parts = [
+    ...selectedBuyerOrganizations.value.map(item => item.name),
+    ...(dateRange.value ? [dateRange.value.map(date => new Date(date).toLocaleString(locale.value, { dateStyle: 'short', timeStyle: 'short' })).join(' — ')] : []),
+    ...currencies.value.filter(currency => currencyIds.value.includes(currency.id)).map(currency => currency.shortName || currency.name),
+    ...(isDefaultSaleStateFilter() ? [] : saleStateOptions.value.filter(option => saleStates.value.includes(option.value)).map(option => option.label)),
+    ...selectedProducts.value.map(product => product.sku || product.name),
+  ]
+  return parts.join(' · ') || t('sales.shownAll')
+})
 
 const dateRange = ref<[string, string] | null>(null)
 
@@ -389,7 +332,7 @@ const loadSalesDebounced = useDebounceFn(async () => {
 
 const live = useLiveDocumentList('sale', {
   rows: sales, selected: selectedSale,
-  canReload: () => !queryState.restoring.value && !salesLoading.value && !createSaleDialogOpen.value && !editSaleDialogOpen.value && !filtersDrawerOpen.value
+  canReload: () => !queryState.restoring.value && !salesLoading.value && !createSaleDialogOpen.value && !editSaleDialogOpen.value
     && page.value === 0 && (salesTableRef.value?.$el.querySelector('.el-scrollbar__wrap')?.scrollTop ?? 0) < 8,
   reload: reset => loadSales(Boolean(reset)),
   document: change => change.sale,
@@ -455,11 +398,6 @@ async function handleSortToggle(field: string, event: MouseEvent) {
   await loadSales(true)
 }
 
-async function applyDrawerFilters() {
-  filtersDrawerOpen.value = false
-  await loadSales(true)
-}
-
 function addBuyerFilter(selection?: OrganizationSelection) {
   if (!selection) return
 
@@ -487,7 +425,6 @@ function addProductFilter(product: ProductSearchModel) {
 }
 
 function openProductFilterSelector() {
-  filtersDrawerOpen.value = false
   productSelectorOpen.value = true
 }
 
