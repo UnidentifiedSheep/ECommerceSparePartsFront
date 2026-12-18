@@ -9,131 +9,71 @@
     </PageHeader>
 
     <div class="purchases-content">
-      <section class="purchases-toolbar">
-        <div>
-          <h2>{{ t('purchases.searchTitle') }}</h2>
-          <p>{{ activeFiltersText }}</p>
-          <div v-if="selectedSuppliers.length || selectedProducts.length" class="filter-tags">
+      <DocumentSearchPanel
+        v-model:search="searchTerm"
+        v-model:expanded="filtersOpen"
+        :placeholder="selectedProducts.length > 0 ? t('purchases.searchDisabledByProducts') : t('purchases.searchPlaceholder')"
+        :search-disabled="selectedProducts.length > 0"
+        :filters-label="t('purchases.filters')"
+        :summary="activeFiltersText"
+        :can-reset="activeFiltersCount > 0"
+        :unavailable="live.unavailable.value"
+        @reset="resetFilters"
+        @refresh="live.applyPending"
+      >
+        <div class="filter-field">
+          <span>{{ t('purchases.addSupplier') }}</span>
+          <div>
+            <OrganizationSelector
+              organization-only
+              @update:model-value="addSupplierFilter"
+              :placeholder="t('purchases.supplier')"
+            />
+          </div>
+        </div>
+
+        <label class="filter-field filter-field--period">
+          <span>{{ t('purchases.period') }}</span>
+          <el-date-picker
+            v-model="dateRange"
+            type="datetimerange"
+            range-separator="—"
+            :start-placeholder="t('purchases.start')"
+            :end-placeholder="t('purchases.end')"
+            value-format="YYYY-MM-DDTHH:mm:ss.SSS"
+            class="w-full"
+          />
+        </label>
+
+        <label class="filter-field">
+          <span>{{ t('purchases.currencies') }}</span>
+          <el-select
+            v-model="currencyIds"
+            multiple
+            collapse-tags
+            collapse-tags-tooltip
+            clearable
+            :placeholder="t('purchases.allCurrencies')"
+            class="w-full"
+          >
+            <el-option
+              v-for="currency in currencies"
+              :key="currency.id"
+              :label="`${currency.name} (${currency.currencySign})`"
+              :value="currency.id"
+            />
+          </el-select>
+        </label>
+
+        <div class="filter-field">
+          <span>{{ t('purchases.purchaseProducts') }}</span>
+          <el-button plain @click="openProductFilterSelector">{{ t('purchases.addProduct') }}</el-button>
+        </div>
+        <template #tags>
             <el-tag v-for="supplier in selectedSuppliers" :key="`organization-${supplier.organization.id}`" closable @close="removeSupplierFilter(supplier.organization.id)">{{ supplier.organization.name }}</el-tag>
             <el-tag v-for="product in selectedProducts" :key="`product-${product.id}`" closable @close="removeProductFilter(product.id)">{{ product.sku || product.name }}</el-tag>
-          </div>
-        </div>
-        <div class="toolbar-actions">
-          <span v-if="live.unavailable.value" role="status">{{ t('common.live.unavailable') }}</span>
-          <el-badge :value="activeFiltersCount" :hidden="activeFiltersCount === 0">
-            <el-button size="large" plain @click="filtersDrawerOpen = true">{{ t('purchases.filters') }}</el-button>
-          </el-badge>
-          <el-button size="large" type="primary" @click="live.applyPending">{{ t('common.actions.refresh') }}</el-button>
-        </div>
-      </section>
-
-      <el-drawer
-        v-model="filtersDrawerOpen"
-        :title="t('purchases.filtersTitle')"
-        direction="rtl"
-        size="min(440px, 100vw)"
-        class="purchase-filters-drawer"
-      >
-        <div class="drawer-content">
-          <div class="drawer-body">
-            <section class="drawer-section">
-              <div class="drawer-section-title">{{ t('purchases.periodAndSearch') }}</div>
-              <label class="filter-field">
-                <span>{{ t('purchases.period') }}</span>
-                <el-date-picker
-                  v-model="dateRange"
-                  type="datetimerange"
-                  range-separator="—"
-                  :start-placeholder="t('purchases.start')"
-                  :end-placeholder="t('purchases.end')"
-                  value-format="YYYY-MM-DDTHH:mm:ss.SSS"
-                  class="w-full"
-                />
-              </label>
-
-              <label class="filter-field">
-                <span>{{ t('common.labels.search') }}</span>
-                <el-input
-                  v-model="searchTerm"
-                  clearable
-                  :disabled="selectedProducts.length > 0"
-                  :placeholder="selectedProducts.length > 0 ? t('purchases.searchDisabledByProducts') : t('purchases.searchPlaceholder')"
-                />
-              </label>
-            </section>
-
-            <section class="drawer-section">
-              <div class="drawer-section-title">{{ t('purchases.currencies') }}</div>
-              <label class="filter-field">
-                <span>{{ t('purchases.currencies') }}</span>
-                <el-select
-                  v-model="currencyIds"
-                  multiple
-                  collapse-tags
-                  collapse-tags-tooltip
-                  clearable
-                  :placeholder="t('purchases.allCurrencies')"
-                  class="w-full"
-                >
-                  <el-option
-                    v-for="currency in currencies"
-                    :key="currency.id"
-                    :label="`${currency.name} (${currency.currencySign})`"
-                    :value="currency.id"
-                  />
-                </el-select>
-              </label>
-            </section>
-
-            <section class="drawer-section">
-              <div class="drawer-section-title">{{ t('purchases.suppliers') }}</div>
-              <div class="filter-field">
-                <span>{{ t('purchases.addSupplier') }}</span>
-                <div class="picker-row">
-                  <OrganizationSelector
-                    organization-only
-                    @update:model-value="addSupplierFilter"
-                    :placeholder="t('purchases.supplier')"
-                  />
-                </div>
-                <div v-if="selectedSuppliers.length > 0" class="filter-tags">
-                  <el-tag
-                    v-for="supplier in selectedSuppliers"
-                    :key="supplier.organization.id"
-                    closable
-                    @close="removeSupplierFilter(supplier.organization.id)"
-                  >
-                    {{ supplier.organization.name }}
-                  </el-tag>
-                </div>
-              </div>
-            </section>
-
-            <section class="drawer-section">
-              <div class="drawer-section-title">{{ t('purchases.exactProducts') }}</div>
-              <div class="filter-field">
-                <span>{{ t('purchases.purchaseProducts') }}</span>
-                <el-button plain @click="openProductFilterSelector">{{ t('purchases.addProduct') }}</el-button>
-                <div v-if="selectedProducts.length > 0" class="filter-tags">
-                  <el-tag
-                    v-for="product in selectedProducts"
-                    :key="product.id"
-                    closable
-                    @close="removeProductFilter(product.id)"
-                  >
-                    {{ product.sku || product.name }}
-                  </el-tag>
-                </div>
-              </div>
-            </section>
-          </div>
-
-          <div class="drawer-footer">
-            <el-button @click="resetFilters">{{ t('common.actions.reset') }}</el-button>
-            <el-button type="primary" @click="applyDrawerFilters">{{ t('purchases.apply') }}</el-button>
-          </div>
-        </div>
-      </el-drawer>
+        </template>
+      </DocumentSearchPanel>
 
       <div class="purchases-workspace">
         <section class="purchases-list-panel">
@@ -254,6 +194,7 @@
 </template>
 
 <script setup lang="ts">
+import DocumentSearchPanel from '@/components/common/DocumentSearchPanel.vue'
 import { useSelectionDebounce } from '@/composables/useSelectionDebounce'
 import { useTableArrowNavigation } from '@/composables/useTableArrowNavigation'
 import { queryField, useListQueryState } from '@/composables/useListQueryState'
@@ -321,7 +262,7 @@ const purchaseContentToEdit = ref<PurchaseContentModel[]>([])
 const editPurchaseLoadingId = ref<string>()
 const deletingPurchaseId = ref<string>()
 const productSelectorOpen = ref(false)
-const filtersDrawerOpen = ref(false)
+const filtersOpen = ref(false)
 let contentRequestVersion = 0
 const contentDebounce = useSelectionDebounce()
 onScopeDispose(() => { ++contentRequestVersion })
@@ -336,11 +277,15 @@ const activeFiltersCount = computed(() => (
   + selectedProducts.value.length
   + (searchTerm.value?.trim() ? 1 : 0)
 ))
-const activeFiltersText = computed(() => (
-  activeFiltersCount.value === 0
-    ? t('purchases.shownAll')
-    : t('purchases.activeFilters', { count: activeFiltersCount.value })
-))
+const activeFiltersText = computed(() => {
+  const parts = [
+    ...selectedSuppliers.value.map(item => item.organization.name),
+    ...(dateRange.value ? [dateRange.value.map(date => new Date(date).toLocaleString(locale.value, { dateStyle: 'short', timeStyle: 'short' })).join(' — ')] : []),
+    ...currencies.value.filter(currency => currencyIds.value.includes(currency.id)).map(currency => currency.shortName || currency.name),
+    ...selectedProducts.value.map(product => product.sku || product.name),
+  ]
+  return parts.join(' · ') || t('purchases.shownAll')
+})
 
 const dateRange = ref<[string, string] | null>(null)
 
@@ -361,7 +306,7 @@ const loadPurchasesDebounced = useDebounceFn(async () => {
 
 const live = useLiveDocumentList('purchase', {
   rows: purchases, selected: selectedPurchase,
-  canReload: () => !queryState.restoring.value && !purchasesLoading.value && !createPurchaseDialogOpen.value && !editPurchaseDialogOpen.value && !filtersDrawerOpen.value
+  canReload: () => !queryState.restoring.value && !purchasesLoading.value && !createPurchaseDialogOpen.value && !editPurchaseDialogOpen.value
     && page.value === 0 && (purchasesTableRef.value?.$el.querySelector('.el-scrollbar__wrap')?.scrollTop ?? 0) < 8,
   reload: reset => loadPurchases(Boolean(reset)),
   document: change => change.purchase,
@@ -407,11 +352,6 @@ function resetFilters() {
   searchTerm.value = undefined
 }
 
-async function applyDrawerFilters() {
-  filtersDrawerOpen.value = false
-  await loadPurchases(true)
-}
-
 async function handleSortToggle(field: string, event: MouseEvent) {
   toggleSort(field, event)
   await loadPurchases(true)
@@ -443,7 +383,6 @@ function addProductFilter(product: ProductSearchModel) {
 }
 
 function openProductFilterSelector() {
-  filtersDrawerOpen.value = false
   productSelectorOpen.value = true
 }
 
