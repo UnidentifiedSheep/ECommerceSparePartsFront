@@ -2,19 +2,60 @@ import { ref, watch } from 'vue'
 import { useDocumentChanges } from './useDocumentChanges'
 import type { DocumentKind } from '@/services/graphql/documentChanges'
 
-export function useDocumentEditConflict(kind: DocumentKind, getId: () => string | undefined, saving: () => boolean) {
-  const change = ref<'updated' | 'deleted'>()
+type Change = 'updated' | 'deleted'
+
+export function useDocumentEditConflict(
+  kind: DocumentKind,
+  getId: () => string | undefined,
+  saving: () => boolean,
+  check: () => Promise<Change | undefined>,
+  rowVersion?: () => number | undefined,
+) {
+  const change = ref<Change>()
+  const checking = ref(false)
+  const checkFailed = ref(false)
   let revision = 0
-  watch(getId, () => { change.value = undefined; ++revision }, { flush: 'sync' })
+
+  function setChange(value?: Change) {
+    ++revision
+    change.value = value
+    checking.value = false
+    checkFailed.value = false
+  }
+
+  watch(getId, (_id, _previous, onCleanup) => {
+    setChange()
+    onCleanup(() => { ++revision })
+  }, { immediate: true, flush: 'sync' })
+
+  async function verify() {
+    if (!getId() || saving() || change.value || checking.value) return
+    const version = revision
+    checking.value = true
+    try {
+      const result = await check()
+      if (revision === version) setChange(result)
+    } catch {
+      if (revision === version) checkFailed.value = true
+    } finally {
+      if (revision === version) checking.value = false
+    }
+  }
+
   useDocumentChanges(kind, {
     active: () => Boolean(getId()),
     changed: event => {
       if (event.id !== getId() || event.type === 'created' || change.value === 'deleted') return
-      if (saving() && event.type !== 'deleted') return
-      change.value = event.type
-      ++revision
+      if (event.type === 'updated') {
+        if (saving()) return
+        const base = rowVersion?.()
+        if (base !== undefined && event.sale && event.sale.rowVersion <= base) return
+      }
+      setChange(event.type)
     },
-    reconnected: () => { if (getId() && !saving()) { change.value ??= 'updated'; ++revision } },
+    reconnected: verify,
   })
-  return { change, version: () => revision, acknowledge: (version: number) => { if (revision === version) change.value = undefined } }
+  return { change, checking, checkFailed, verify, version: () => revision, acknowledge: (version: number) => {
+    if (revision === version) setChange()
+  } }
 }

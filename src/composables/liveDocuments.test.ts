@@ -151,7 +151,7 @@ describe('live editing conflicts', () => {
   it('flags only the edited document, ignores own writes, keeps deletion sticky and resets on close', () => {
     const scope = effectScope(); scopes.push(scope)
     const id = ref<string | undefined>('one'); const saving = ref(false)
-    const conflict = scope.run(() => useDocumentEditConflict('purchase', () => id.value, () => saving.value))!
+    const conflict = scope.run(() => useDocumentEditConflict('purchase', () => id.value, () => saving.value, async () => undefined))!
     change('two'); expect(conflict.change.value).toBeUndefined()
     saving.value = true; change('one'); expect(conflict.change.value).toBeUndefined()
     saving.value = false; change('one'); expect(conflict.change.value).toBe('updated')
@@ -161,5 +161,58 @@ describe('live editing conflicts', () => {
     expect(conflict.change.value).toBe('deleted')
     id.value = undefined
     expect(conflict.change.value).toBeUndefined()
+  })
+})
+
+describe('editor reconnect checks', () => {
+  function editor(check = vi.fn<() => Promise<'updated' | undefined>>().mockResolvedValue(undefined)) {
+    const id = ref<string | undefined>('one')
+    const scope = effectScope()
+    scopes.push(scope)
+    const conflict = scope.run(() => useDocumentEditConflict('sale', () => id.value, () => false, check, () => 7))!
+    return { id, check, ...conflict }
+  }
+
+  it('coalesces reconnects from all three subscriptions and ignores stale events', async () => {
+    const state = editor()
+    for (let i = 0; i < 3; i++) callbacks().reconnected?.()
+    expect(state.checking.value).toBe(true)
+    await vi.runAllTimersAsync()
+    expect(state.check).toHaveBeenCalledOnce()
+    expect(state.checking.value).toBe(false)
+    const update = (rowVersion: number) => callbacks().changed({ id: 'one', type: 'updated', sale: { rowVersion } as SaleModel })
+    update(6)
+    update(7)
+    expect(state.change.value).toBeUndefined()
+    update(8)
+    expect(state.change.value).toBe('updated')
+  })
+
+  it('keeps failures retryable without reporting a conflict and catches missed updates', async () => {
+    const state = editor()
+    state.check.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce('updated')
+    await state.verify()
+    expect(state.checkFailed.value).toBe(true)
+    expect(state.change.value).toBeUndefined()
+    await state.verify()
+    expect(state.checkFailed.value).toBe(false)
+    expect(state.change.value).toBe('updated')
+  })
+
+  it('ignores a late response after deletion or reopening the same sale', async () => {
+    const state = editor()
+    const first = state.verify()
+    change('one', 'deleted')
+    await first
+    expect(state.change.value).toBe('deleted')
+    state.id.value = undefined
+    state.id.value = 'one'
+    state.check.mockResolvedValueOnce('updated')
+    const second = state.verify()
+    state.id.value = undefined
+    state.id.value = 'one'
+    await second
+    expect(state.change.value).toBeUndefined()
+    expect(state.checking.value).toBe(false)
   })
 })
