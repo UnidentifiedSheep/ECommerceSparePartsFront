@@ -723,13 +723,13 @@ type OrderHistory {
 }
 
 type OrderItem {
-  order: Order!
   count: Int!
   discountedPrice: Decimal
   effectivePrice: Decimal
   fulfillments: [OrderFulfillment!]! @cost(weight: "10")
   id: Int!
   issuedQuantity: Int!
+  order: Order!
   priceOrigin: PriceOrigin!
   product: Product!
   remainingQuantity: Int!
@@ -764,7 +764,6 @@ type OrderMutations {
 }
 
 type OrderQueries {
-  openItems(input: GetOpenOrderItemsInput!): [OrderItem!]!
   byId(id: UUID!): Order
     @authorize(policy: "GraphQL.Permission.Any")
     @cost(weight: "10")
@@ -772,6 +771,9 @@ type OrderQueries {
     @authorize(policy: "GraphQL.Permission.Any")
     @cost(weight: "10")
   list(input: GetOrdersInput!): [Order!]!
+    @authorize(policy: "GraphQL.Permission.Any")
+    @cost(weight: "10")
+  openItems(input: GetOpenOrderItemsInput!): [OrderItem!]!
     @authorize(policy: "GraphQL.Permission.Any")
     @cost(weight: "10")
 }
