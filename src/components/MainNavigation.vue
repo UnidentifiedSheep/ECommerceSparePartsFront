@@ -34,6 +34,7 @@
       </template>
 
       <el-menu-item v-if="canOpen('/purchases')" index="/purchases" @click="openRoute('/purchases')"><span class="main-nav__item-label" :title="t('nav.purchases')">{{ t('nav.purchases') }}</span><PinMenuButton path="/purchases" /></el-menu-item>
+      <el-menu-item v-if="canOpen('/orders')" index="/orders" @click="openRoute('/orders')"><span class="main-nav__item-label" :title="t('orders.title')">{{ t('orders.title') }}</span><PinMenuButton path="/orders" /></el-menu-item>
       <el-menu-item v-if="canOpen('/sales')" index="/sales" @click="openRoute('/sales')"><span class="main-nav__item-label" :title="t('nav.sales')">{{ t('nav.sales') }}</span><PinMenuButton path="/sales" /></el-menu-item>
       <el-menu-item v-if="canOpen('/transactions')" index="/transactions" @click="openRoute('/transactions')"><span class="main-nav__item-label" :title="t('nav.transactions')">{{ t('nav.transactions') }}</span><PinMenuButton path="/transactions" /></el-menu-item>
     </el-sub-menu>
@@ -131,7 +132,7 @@ function canOpen(path: string) {
   const entry = navigationEntries.find(item => item.path === path)
   return Boolean(entry && canAccessNavigation(entry, hasPermission))
 }
-const operationsRoutes = ['/purchases', '/sales', '/transactions']
+const operationsRoutes = ['/purchases', '/orders', '/sales', '/transactions']
 const adminRoutes = ['/users', '/organizations', '/roles', '/currencies', '/service-settings', '/delivery-schedules']
 const pricingRoutes = ['/markups', '/price-appliers']
 const controlRoutes = ['/analytics', '/jobs', '/documents', '/extensions']

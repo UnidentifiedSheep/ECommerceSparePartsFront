@@ -930,6 +930,8 @@ type OptionQueries {
 }
 
 type Order {
+  storage: Storage
+  history(pagination: PaginationInput!): [HistoryChangeSet!]!
   organization: Organization! @cost(weight: "10")
   user: User @cost(weight: "10")
   currency: Currency! @cost(weight: "10")
@@ -946,12 +948,22 @@ type Order {
 }
 
 enum OrderFulfillmentStatus {
-  NOT_AVAILABLE
-  PARTIALLY_AVAILABLE
-  FULLY_AVAILABLE
+  NONE
+  PARTIAL
+  FULL
+}
+
+type OrderFulfillment {
+  quantity: Int!
+  saleContent: SaleContent!
 }
 
 type OrderItem {
+  discountedPrice: Decimal
+  effectivePrice: Decimal
+  issuedQuantity: Int!
+  remainingQuantity: Int!
+  fulfillments: [OrderFulfillment!]!
   id: Int!
   product: Product!
   count: Int!
@@ -963,9 +975,8 @@ type OrderItem {
 type OrderMutations {
   upsert(input: UpsertOrderInput!): Order! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
   confirm(input: ChangeOrderStatusInput!): Order! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  complete(input: ChangeOrderStatusInput!): Order! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
+  issue(input: IssueOrderInput!): Order! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
   cancel(input: ChangeOrderStatusInput!): Order! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  delete(input: ChangeOrderStatusInput!): Order! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
 }
 
 type OrderQueries {
@@ -984,7 +995,6 @@ enum OrderStatus {
   CONFIRMED
   COMPLETED
   CANCELLED
-  DELETED
 }
 
 type Organization {
@@ -1655,6 +1665,7 @@ type Sale {
 }
 
 type SaleContent {
+  sale: Sale!
   details: [SaleContentDetail!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
   id: Int!
   count: Int!
@@ -2220,7 +2231,25 @@ input UpsertNotificationPreferencesInput {
   preferences: [UpsertNotificationPreferenceInput!]!
 }
 
+input IssueOrderInput {
+  orderId: UUID!
+  rowVersion: UnsignedInt!
+  buyerUserId: UUID!
+  storageCode: String
+  saleDateTime: DateTime!
+  items: [IssueOrderItemInput!]!
+  comment: String
+  payedSum: Decimal
+  forcePayment: Boolean
+}
+
+input IssueOrderItemInput {
+  orderItemId: Int!
+  quantity: Int!
+}
+
 input UpsertOrderInput {
+  storageCode: String
   id: UUID
   rowVersion: UnsignedInt
   organizationId: UUID!
@@ -2230,6 +2259,7 @@ input UpsertOrderInput {
 }
 
 input UpsertOrderItemInput {
+  discountedPrice: Decimal
   id: Int
   productId: Int!
   count: Int!
@@ -2388,3 +2418,59 @@ a stable key.
 directive @lookup on FIELD_DEFINITION
 
 directive @shareable repeatable on OBJECT | FIELD_DEFINITION
+
+type HistoryChangeSet {
+  id: UUID!
+  occurredAt: DateTime!
+  actor: User
+  entries: [HistoryEntry!]!
+}
+
+enum HistoryOperation { CREATE UPDATE DELETE }
+type HistoryEntry {
+  id: UUID!
+  entityType: String!
+  entityKey: String!
+  operation: HistoryOperation!
+  fields: HistoryFields!
+  reasons: [HistoryReason!]!
+}
+
+type HistoryReason { key: String! text: String! }
+union HistoryFields = OrderHistory | OrderItemHistory | OrderFulfillmentHistory | UnknownHistory
+type UnknownHistory { raw: Any! }
+type OrderHistory {
+  status: OrderStatusDiff
+  fulfillmentStatus: OrderFulfillmentStatusDiff
+  userId: UuidDiff
+  userIdRef: UserRefDiff
+  currencyId: IntDiff
+  currencyIdRef: CurrencyRefDiff
+  storageCode: StringDiff
+  confirmedByUserId: UuidDiff
+  confirmedByUserIdRef: UserRefDiff
+}
+type OrderItemHistory {
+  productId: Int!
+  productIdRef: Product
+  product: IntDiff
+  productRef: ProductRefDiff
+  count: IntDiff
+  unitPrice: DecimalDiff
+  discountedPrice: DecimalDiff
+  priceOrigin: PriceOriginDiff
+}
+type OrderFulfillmentHistory {
+  saleContentId: Int!
+  quantity: IntDiff
+}
+type OrderStatusDiff { prev: OrderStatus new: OrderStatus }
+type OrderFulfillmentStatusDiff { prev: OrderFulfillmentStatus new: OrderFulfillmentStatus }
+type UuidDiff { prev: UUID new: UUID }
+type StringDiff { prev: String new: String }
+type IntDiff { prev: Int new: Int }
+type DecimalDiff { prev: Decimal new: Decimal }
+type PriceOriginDiff { prev: PriceOrigin new: PriceOrigin }
+type UserRefDiff { prev: User new: User }
+type ProductRefDiff { prev: Product new: Product }
+type CurrencyRefDiff { prev: Currency new: Currency }

@@ -1,0 +1,78 @@
+fragment OrderSummary on Order {
+  id rowVersion createdAt updatedAt status fulfillmentStatus source
+  organization { id name }
+  user { id userName }
+  storage { code }
+  currency { ...OperationCurrency }
+  items { id count issuedQuantity }
+}
+
+fragment OrderDetails on Order {
+  ...OrderSummary
+  confirmedBy { userName }
+  confirmedAt
+  items {
+    id count issuedQuantity remainingQuantity unitPrice discountedPrice effectivePrice totalPrice
+    product { id sku name producer { name } }
+  }
+}
+
+query ListOrders($input: GetOrdersInput!) {
+  orders { list(input: $input) { ...OrderSummary } }
+}
+
+query OrderById($id: UUID!) {
+  orders { byId(id: $id) { ...OrderDetails } }
+}
+
+query OrderSales($id: UUID!) {
+  orders {
+    byId(id: $id) {
+      items {
+        product { sku }
+        fulfillments {
+          quantity
+          saleContent { id totalSum sale { id saleDatetime } }
+        }
+      }
+    }
+  }
+}
+
+query OrderHistoryPage($id: UUID!, $pagination: PaginationInput!) {
+  orders {
+    byId(id: $id) {
+      history(pagination: $pagination) {
+        id occurredAt actor { userName }
+        entries {
+          id entityType entityKey operation reasons { key text }
+          fields {
+            __typename
+            ... on OrderHistory {
+              status { prev new }
+              fulfillmentStatus { prev new }
+              storageCode { prev new }
+              currencyIdRef { prev { code } new { code } }
+              userIdRef { prev { userName } new { userName } }
+              confirmedByUserIdRef { prev { userName } new { userName } }
+            }
+            ... on OrderItemHistory {
+              productId productIdRef { sku }
+              productRef { prev { sku } new { sku } }
+              count { prev new }
+              unitPrice { prev new }
+              discountedPrice { prev new }
+              priceOrigin { prev new }
+            }
+            ... on OrderFulfillmentHistory { saleContentId quantity { prev new } }
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation UpsertOrder($input: UpsertOrderInput!) { orders { upsert(input: $input) { id } } }
+mutation ConfirmOrder($input: ChangeOrderStatusInput!) { orders { confirm(input: $input) { id } } }
+mutation CancelOrder($input: ChangeOrderStatusInput!) { orders { cancel(input: $input) { id } } }
+mutation IssueOrder($input: IssueOrderInput!) { orders { issue(input: $input) { id } } }
