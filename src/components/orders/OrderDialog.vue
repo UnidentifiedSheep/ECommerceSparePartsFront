@@ -1,5 +1,7 @@
 <template>
-  <el-dialog v-model="open" class="order-dialog"
+  <CreateSaleDialog v-if="extended && draftSale" v-model="extended" :draft-sale="draftSale"
+    :currencies="currencies" @created="finishIssue" />
+  <el-dialog v-else v-model="open" class="order-dialog"
     width="min(1080px, 96vw)" align-center :before-close="guard.beforeClose" :close-on-click-modal="false">
     <template #header="{ titleId }">
       <div class="heading">
@@ -108,6 +110,9 @@
     <template #footer>
       <div class="actions">
         <el-button :disabled="busy" @click="guard.requestClose">{{ t('common.actions.cancel') }}</el-button>
+        <el-button v-if="issuing" :icon="Plus" :disabled="busy || !valid" @click="extended = true">
+          {{ t('orders.extend') }}
+        </el-button>
         <el-button :type="canConfirm && !unpriced ? 'default' : 'primary'" :disabled="!valid" :loading="busy" @click="issuing ? payment = true : save()">
           {{ t(issuing ? 'orders.continue' : draft ? 'orders.saveDraft' : 'common.actions.save') }}
         </el-button>
@@ -123,7 +128,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { Delete, Plus } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { useI18n } from '@/i18n'
@@ -135,7 +140,7 @@ import ProductSelectorDialog from '@/components/selectors/ProductSelectorDialog.
 import DocumentPaymentDialog from '@/components/common/DocumentPaymentDialog.vue'
 import { getProductsAvailableStock } from '@/services/api/products'
 import { usePermissions } from '@/composables/usePermissions'
-import { changeOrderStatus, issueOrder, upsertOrder } from '@/services/api/orders'
+import { changeOrderStatus, issueOrders, upsertOrder } from '@/services/api/orders'
 import { getOrganizationMembers } from '@/services/api/organizations'
 import { toLocalDateTimeInputValue, toUtcDateTimeString } from '@/utils/dateTime'
 import { resolveDefaultCurrencyId } from '@/utils/defaultCurrency'
@@ -144,6 +149,9 @@ import type { CurrencyModel } from '@/models/currencyModel'
 import type { OrganizationSelection } from '@/models/organizationModel'
 import type { ProductSearchModel } from '@/models/productSearchModel'
 
+import type { OrderSaleDraft } from '@/models/orderSale'
+
+const CreateSaleDialog = defineAsyncComponent(() => import('@/components/sales/CreateSaleDialog.vue'))
 const props = defineProps<{ order?: Order; issuing: boolean; currencies: CurrencyModel[] }>()
 const open = defineModel<boolean>({ required: true })
 const emit = defineEmits<{ saved: [id: string, confirmationFailed: boolean] }>()
@@ -236,7 +244,7 @@ function pick(row?: Draft) {
   picker.value = true
 }
 function add(product: ProductSearchModel) {
-  const selected = { id: product.id, name: product.name, sku: product.sku, producer: { name: product.producerName ?? '' } }
+  const selected = { id: product.id, name: product.name, sku: product.sku, producer: { id: product.producerId, name: product.producerName ?? '' } }
   if (replacement) {
     if (replacement.product.id !== product.id) {
       replacement.product = selected
@@ -270,15 +278,38 @@ async function loadMembers() {
 const scroll = useSelectInfiniteScroll('order-members', loadMembers)
 if (props.order && (props.issuing || props.order.status === 'PENDING')) void loadMembers()
 
+const extended = ref(false)
+const draftSale = computed<OrderSaleDraft | undefined>(() => {
+  const order = props.order
+  if (!props.issuing || !order || !buyer.value || !storage.value || !selection.value) return
+  const { id, rowVersion, createdAt, currency } = order
+  return {
+    buyer: { organization: order.organization, member: { user: { id: buyer.value } } },
+    buyerName: members.value.find(user => user.id === buyer.value)?.label ?? '',
+    currencyId: currency.id, storageCode: storage.value, comment: comment.value, saleDateTime: date.value,
+    choices: order.items.flatMap(item => {
+      const count = amounts.value[item.id]
+      if (!count || !item.remainingQuantity) return []
+      return [{ line: { ...item, order: { id, rowVersion, createdAt, currency } }, count }]
+    }),
+  }
+})
+function finishIssue() {
+  guard.markClean()
+  open.value = false
+  emit('saved', props.order!.id, false)
+}
+
 async function save(amount: number | null = null, confirm = false) {
   if (busy.value || !valid.value) return
   busy.value = true
   try {
     const order = props.order
     const result = props.issuing && order && selection.value
-      ? await issueOrder({
-        orderId: order.id, rowVersion: order.rowVersion, buyerUserId: buyer.value!, storageCode: storage.value,
-        saleDateTime: toUtcDateTimeString(date.value), items: selection.value.lines, comment: comment.value.trim() || null,
+      ? await issueOrders({
+        organizationId: order.organization.id, buyerUserId: buyer.value!, storageCode: storage.value!,
+        orders: [{ orderId: order.id, rowVersion: order.rowVersion, items: selection.value.lines }],
+        saleDateTime: toUtcDateTimeString(date.value), comment: comment.value.trim() || null,
         payedSum: amount, forcePayment: true,
       })
       : await upsertOrder({
@@ -287,7 +318,7 @@ async function save(amount: number | null = null, confirm = false) {
         items: lines.value.map(line => ({ id: line.id, productId: line.product.id, count: line.count, unitPrice: line.unitPrice ?? null, discountedPrice: line.discountedPrice ?? null })),
       })
     let confirmationFailed = false
-    if (confirm && typeof result !== 'string') {
+    if (confirm && !props.issuing) {
       try {
         await changeOrderStatus({ orderId: result.id, rowVersion: result.rowVersion }, 'confirm')
       } catch (error) {
@@ -297,7 +328,7 @@ async function save(amount: number | null = null, confirm = false) {
     }
     guard.markClean()
     open.value = false
-    emit('saved', typeof result === 'string' ? result : result.id, confirmationFailed)
+    emit('saved', props.issuing ? order!.id : result.id, confirmationFailed)
   } catch (error) {
     if (props.issuing) throw error
     ElMessage.error(error instanceof Error ? error.message : t('orders.failed'))

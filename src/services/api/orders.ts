@@ -1,8 +1,9 @@
 import {
   OpenOrderItemsDocument, type OpenOrderItemsQuery, ListOrdersDocument, OrderByIdDocument, OrderHistoryPageDocument, OrderSalesDocument,
-  CancelOrderDocument, ConfirmOrderDocument, IssueOrderDocument, UpsertOrderDocument,
-  type GetOrdersInput, type IssueOrderInput, type UpsertOrderInput, type ChangeOrderStatusInput,
+  CancelOrderDocument, ConfirmOrderDocument, IssueOrdersDocument, UpsertOrderDocument,
+  type GetOrdersInput, type IssueOrdersInput, OrdersForSaleDocument, type OrdersForSaleQuery, type UpsertOrderInput, type ChangeOrderStatusInput,
 } from '@/graphql/generated/graphql'
+import { mapSale } from '@/services/graphql/operationMapping'
 import { graphqlClient } from '@/services/graphql/client'
 import { operationRequest } from '@/services/graphql/operationErrors'
 import { t } from '@/i18n'
@@ -38,10 +39,10 @@ export async function upsertOrder(input: UpsertOrderInput) {
   return data.orders.upsert
 }
 
-export async function issueOrder(input: IssueOrderInput) {
-  const { data } = await operationRequest(graphqlClient.mutate({ mutation: IssueOrderDocument, variables: { input } }))
+export async function issueOrders(input: IssueOrdersInput) {
+  const { data } = await operationRequest(graphqlClient.mutate({ mutation: IssueOrdersDocument, variables: { input } }))
   if (!data) throw new Error(t('orders.failed'))
-  return data.orders.issue.id
+  return mapSale(data.orders.issue)
 }
 
 export async function changeOrderStatus(input: ChangeOrderStatusInput, action: 'confirm' | 'cancel') {
@@ -70,4 +71,17 @@ export async function getOpenOrderItems(organizationId: string, storageCode: str
     }
   }
   return result
+}
+
+export type OrderForSale = OrdersForSaleQuery['orders']['list'][number]
+
+export async function ordersForSale(organizationId: string, currencyId: number, page: number, size: number) {
+  const input: GetOrdersInput = {
+    organizationIds: [organizationId], currencyIds: [currencyId], statuses: ['CONFIRMED'],
+    pagination: { page, size }, sortBy: [{ field: 'CREATED_AT', isDescending: false }],
+  }
+  const { data } = await operationRequest(graphqlClient.query({
+    query: OrdersForSaleDocument, variables: { input }, fetchPolicy: 'no-cache',
+  }))
+  return data.orders.list
 }

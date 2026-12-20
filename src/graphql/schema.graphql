@@ -755,7 +755,7 @@ type OrderMutations {
   confirm(input: ChangeOrderStatusInput!): Order!
     @authorize(policy: "GraphQL.Permission.All")
     @cost(weight: "10")
-  issue(input: IssueOrderInput!): Order!
+  issue(input: IssueOrdersInput!): Sale!
     @authorize(policy: "GraphQL.Permission.All")
     @cost(weight: "10")
   upsert(input: UpsertOrderInput!): Order!
@@ -2165,16 +2165,30 @@ input GqlPatchFieldOfStringInput {
   value: String
 }
 
-input IssueOrderInput {
-  buyerUserId: UUID!
+input IssueExtraLineInput {
   comment: String
-  forcePayment: Boolean
+  count: Int!
+  discountedPrice: Decimal!
+  originalPrice: Decimal!
+  productId: Int!
+}
+
+input IssueOrderInput {
   items: [IssueOrderItemInput!]!
   orderId: UUID!
-  payedSum: Decimal
   rowVersion: UnsignedInt!
+}
+
+input IssueOrdersInput {
+  buyerUserId: UUID!
+  comment: String
+  extraLines: [IssueExtraLineInput!]
+  forcePayment: Boolean
+  orders: [IssueOrderInput!]!
+  organizationId: UUID!
+  payedSum: Decimal
   saleDateTime: DateTime!
-  storageCode: String
+  storageCode: String!
 }
 
 input IssueOrderItemInput {

@@ -13,7 +13,7 @@ fragment OrderDetails on Order {
   confirmedAt
   items {
     id count issuedQuantity remainingQuantity unitPrice discountedPrice effectivePrice totalPrice
-    product { id sku name producer { name } }
+    product { id sku name producer { id name } }
   }
 }
 
@@ -75,14 +75,26 @@ query OrderHistoryPage($id: UUID!, $pagination: PaginationInput!) {
 mutation UpsertOrder($input: UpsertOrderInput!) { orders { upsert(input: $input) { id rowVersion } } }
 mutation ConfirmOrder($input: ChangeOrderStatusInput!) { orders { confirm(input: $input) { id } } }
 mutation CancelOrder($input: ChangeOrderStatusInput!) { orders { cancel(input: $input) { id } } }
-mutation IssueOrder($input: IssueOrderInput!) { orders { issue(input: $input) { id } } }
+mutation IssueOrders($input: IssueOrdersInput!) { orders { issue(input: $input) { ...SaleFields } } }
 
 query OpenOrderItems($input: GetOpenOrderItemsInput!) {
   orders {
     openItems(input: $input) {
-      id remainingQuantity effectivePrice
+      id remainingQuantity unitPrice effectivePrice
       product { id }
-      order { id createdAt currency { code } }
+      order { id rowVersion createdAt currency { id code } }
+    }
+  }
+}
+
+query OrdersForSale($input: GetOrdersInput!) {
+  orders {
+    list(input: $input) {
+      id rowVersion createdAt currency { id code } storage { code }
+      items {
+        id remainingQuantity unitPrice effectivePrice
+        product { id sku name producer { id name } }
+      }
     }
   }
 }

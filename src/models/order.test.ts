@@ -3,7 +3,7 @@ import { orderAmounts, availableIssue, orderLineTotal, groupOrderSales, issueSel
 
 const line: OrderLine = {
   id: 21, count: 6, issuedQuantity: 2, remainingQuantity: 4, unitPrice: 125, effectivePrice: 99.95,
-  discountedPrice: 99.95, totalPrice: 599.7, product: { id: 4, sku: 'A', name: 'Part', producer: { name: 'P' } },
+  discountedPrice: 99.95, totalPrice: 599.7, product: { id: 4, sku: 'A', name: 'Part', producer: { id: 1, name: 'P' } },
 }
 
 describe('order fulfillment', () => {

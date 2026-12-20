@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { print } from 'graphql'
 import { graphqlClient } from '@/services/graphql/client'
+import { issueOrders, ordersForSale } from './orders'
 import { getSales, getSaleContent, getProductSaleHistory, createSale, editSale, deleteSale } from './sales'
 import { getPurchases, getPurchaseContent, createPurchase, editPurchase } from './purchases'
 import { getBalanceTransactions, createSystemBalanceTransaction, deleteBalanceTransaction } from './balances'
@@ -19,6 +20,26 @@ const input = () => vi.mocked(graphqlClient.query).mock.calls[0]![0].variables!.
 const mutationInput = () => vi.mocked(graphqlClient.mutate).mock.calls[0]![0].variables!.input
 
 describe('GraphQL operation contracts', () => {
+  it('loads confirmed orders for the selected buyer and currency', async () => {
+    vi.mocked(graphqlClient.query).mockResolvedValueOnce({ data: { orders: { list: [] } } } as never)
+    await ordersForSale(org.id, currency.id, 0, 10)
+    expect(input()).toMatchObject({ organizationIds: [org.id], currencyIds: [currency.id], statuses: ['CONFIRMED'], pagination: { page: 0, size: 10 } })
+  })
+
+  it('issues a single sale with order versions, extra lines and payment', async () => {
+    vi.mocked(graphqlClient.mutate).mockResolvedValueOnce({ data: { orders: { issue: sale } } } as never)
+    const request = {
+      organizationId: org.id, buyerUserId: user.id, saleDateTime: sale.saleDatetime, storageCode: sale.storage.code,
+      orders: [{ orderId: 'order-1', rowVersion: 3, items: [{ orderItemId: 10, quantity: 1 }] }],
+      extraLines: [{ productId: 1, count: 1, originalPrice: 100, discountedPrice: 90 }],
+      payedSum: 50, forcePayment: true,
+    }
+    const result = await issueOrders(request)
+    expect(result.id).toBe(sale.id)
+    expect(mutationInput()).toEqual(request)
+    expect(graphqlClient.mutate).toHaveBeenCalledTimes(1)
+    expect(print(vi.mocked(graphqlClient.mutate).mock.calls[0]![0].mutation)).toContain('IssueOrdersInput!')
+  })
   it('sends paginated sale filters, enum states and sort keys and maps the result', async () => {
     vi.mocked(graphqlClient.query).mockResolvedValue({ data: { sales: { list: [sale] } } } as never)
     const result = await getSales({ page: 2, limit: 20, organizationIds: [org.id], productIds: [1], states: ['Completed'], sortBy: ['totalSum_desc'], rangeStartDate: '2026-10-27T13:00:00+03:00' })
