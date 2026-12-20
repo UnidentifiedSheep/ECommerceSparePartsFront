@@ -74,7 +74,7 @@ td :deep(.error) { color: var(--el-color-danger); }
 .sum strong { display: block; padding-top: 6px; }
 .sum del { color: var(--app-text-muted); font-size: 12px; }
 .actions { gap: 0; justify-content: flex-end; }
-td:last-child { width: 92px; }
+td:last-child { width: 64px; }
 .actions .el-button { width: 26px; padding: 0; }
 .remove:hover { color: var(--el-color-danger); }
 .grip { width: 1px; background: var(--app-border); cursor: col-resize; position: relative; touch-action: none; }

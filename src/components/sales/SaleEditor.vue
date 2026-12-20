@@ -28,12 +28,6 @@
             <el-button text @click="percent = 0">{{ t('sales.resetSaleDiscount') }}</el-button>
           </div>
         </el-popover>
-        <el-popover trigger="click" :width="300" placement="bottom-end">
-          <template #reference>
-            <el-button :icon="ChatLineSquare" :type="comment.trim() ? 'primary' : 'default'" plain>{{ t('common.labels.comment') }}</el-button>
-          </template>
-          <el-input v-model="comment" type="textarea" :rows="4" :placeholder="t('sales.saleCommentPlaceholder')" />
-        </el-popover>
         <el-button v-if="!visible && selection != null" :icon="Clock" @click="showHistory">{{ t('sales.history.show') }}</el-button>
       </div>
       <slot name="notice" />
@@ -53,6 +47,8 @@
               <td class="product">
                 <b>{{ item.product?.sku }}</b> <span v-if="item.product?.producerName">· {{ item.product.producerName }}</span>
                 <div :title="item.product?.name">{{ item.product?.name }}</div>
+                <SaleComment v-if="!item.source" v-model="item.comment" compact
+                  :placeholder="t('sales.addComment')" :label="t('sales.itemCommentPlaceholder') + ' ' + item.product?.sku" />
                 <slot name="product" :item="item" :index="i" />
               </td>
               <td>
@@ -92,13 +88,6 @@
               </td>
               <td>
                 <div class="actions">
-                  <el-popover v-if="!item.source" trigger="click" :width="280" placement="bottom-end">
-                    <template #reference>
-                      <el-button :icon="ChatLineSquare" text :type="item.comment.trim() ? 'primary' : 'info'"
-                        :aria-label="t('common.labels.comment')" :title="item.comment || t('common.labels.comment')" />
-                    </template>
-                    <el-input v-model="item.comment" type="textarea" :rows="3" :placeholder="t('sales.itemCommentPlaceholder')" />
-                  </el-popover>
                   <el-dropdown trigger="click" :disabled="disabled">
                     <el-button text :icon="MoreFilled" :aria-label="t('common.labels.actions')" />
                     <template #dropdown>
@@ -121,6 +110,7 @@
         <el-button data-add-product :icon="Plus" type="primary" plain :disabled="!hasStorage" @click="emit('add')">{{ t('sales.addProduct') }}</el-button>
         <slot name="add" />
       </div>
+      <SaleComment v-model="comment" :placeholder="t('sales.saleCommentPlaceholder')" />
     </el-form>
     <template v-if="visible">
       <div v-if="!narrow" role="separator" aria-orientation="vertical" tabindex="0" class="grip"
@@ -135,7 +125,8 @@
 <script setup lang="ts" generic="T extends { id?: number | null; product?: { id: number; name: string; sku: string; producerName?: string }; source?: unknown; fulfillment?: unknown; count: number; price: number; priceWithDiscount?: number; comment: string; discountMode: 'Sale' | 'Manual' }">
 import { computed, ref } from 'vue'
 import { useLocalStorage, useMediaQuery } from '@vueuse/core'
-import { ChatLineSquare, Clock, Delete, MoreFilled, Plus } from '@element-plus/icons-vue'
+import SaleComment from './SaleComment.vue'
+import { Clock, Delete, MoreFilled, Plus } from '@element-plus/icons-vue'
 import type { CurrencyModel } from '@/models/currencyModel'
 import { useAuthStore } from '@/stores/authStore'
 import { useI18n } from '@/i18n'
