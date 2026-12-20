@@ -54,11 +54,7 @@
             <th>{{ t(issuing ? 'orders.issueCount' : 'orders.shortCount') }}</th>
             <template v-if="!issuing">
               <th>{{ t('orders.price') }}</th>
-              <th>
-                <button class="mode" type="button" :disabled="busy" @click="percentMode = !percentMode">
-                  {{ percentMode ? t('sales.discount') + ' %' : t('orders.discountedPrice') }} ⇄
-                </button>
-              </th>
+              <th>{{ t('orders.discountedPrice') }}</th>
             </template>
             <th>{{ t('sales.amount') }}</th>
             <th v-if="!issuing" :aria-label="t('common.actions.delete')"></th>
@@ -86,20 +82,16 @@
               <template v-if="!issuing">
                 <td class="price">
                   <el-input-number v-model="row.unitPrice" :disabled="!!row.issuedQuantity" :controls="false" :precision="2"
-                    :aria-label="t('orders.price') + ' ' + row.product.sku" placeholder="—" @change="updateDiscount(row)" />
+                    :aria-label="t('orders.price') + ' ' + row.product.sku" placeholder="—" />
                   <small v-if="row.unitPrice == null" class="warning" :title="t('orders.unpriced')">{{ t('orders.needPrice') }}</small>
                 </td>
                 <td class="price">
-                  <el-input-number v-if="percentMode" :model-value="percent(row)" :disabled="!!row.issuedQuantity || !row.unitPrice"
-                    :min="0" :max="99.99" :precision="2" :controls="false" placeholder="0 %"
-                    :aria-label="t('sales.discount') + ' % ' + row.product.sku" @update:model-value="setPercent(row, $event)" />
-                  <el-input-number v-else v-model="row.discountedPrice" :disabled="!!row.issuedQuantity" :controls="false" :precision="2"
-                    :aria-label="t('orders.discountedPrice') + ' ' + row.product.sku" placeholder="—" @change="row.percent = undefined" />
+                  <el-input-number v-model="row.discountedPrice" :disabled="!!row.issuedQuantity" :controls="false" :precision="2"
+                    :aria-label="t('orders.discountedPrice') + ' ' + row.product.sku" placeholder="—" />
                 </td>
               </template>
               <td class="sum">
                 <strong>{{ money(lineTotal(row)) }}</strong>
-                <small v-if="!issuing && row.discountedPrice != null">→ {{ money(row.discountedPrice) }} / {{ t('sales.pieces') }}</small>
               </td>
               <td v-if="!issuing"><el-button :icon="Delete" text :disabled="!!row.issuedQuantity" :aria-label="t('common.actions.delete')" @click="lines.splice(index, 1)" /></td>
             </tr>
@@ -147,7 +139,7 @@ import { changeOrderStatus, issueOrder, upsertOrder } from '@/services/api/order
 import { getOrganizationMembers } from '@/services/api/organizations'
 import { toLocalDateTimeInputValue, toUtcDateTimeString } from '@/utils/dateTime'
 import { resolveDefaultCurrencyId } from '@/utils/defaultCurrency'
-import { discountPrice, availableIssue, issueSelection, validOrderLine, type Order, type OrderLine } from '@/models/order'
+import { orderLineTotal, availableIssue, issueSelection, validOrderLine, type Order, type OrderLine } from '@/models/order'
 import type { CurrencyModel } from '@/models/currencyModel'
 import type { OrganizationSelection } from '@/models/organizationModel'
 import type { ProductSearchModel } from '@/models/productSearchModel'
@@ -169,7 +161,7 @@ const comment = ref('')
 const picker = ref(false)
 const payment = ref(false)
 const busy = ref(false)
-type Draft = { percent?: number } & Pick<OrderLine, 'product' | 'issuedQuantity' | 'count' | 'unitPrice' | 'discountedPrice'> & Partial<Pick<OrderLine, 'id' | 'remainingQuantity' | 'effectivePrice'>>
+type Draft = Pick<OrderLine, 'product' | 'issuedQuantity' | 'count' | 'unitPrice' | 'discountedPrice'> & Partial<Pick<OrderLine, 'id' | 'remainingQuantity' | 'effectivePrice'>>
 const lines = ref<Draft[]>(props.order?.items.map(item => ({ ...item })) ?? [])
 const amounts = ref<Record<number, number>>(Object.fromEntries(lines.value.map(item => [item.id, item.remainingQuantity ?? 0])))
 const hasIssued = lines.value.some(line => line.issuedQuantity > 0)
@@ -177,25 +169,6 @@ const selection = computed(() => props.issuing && props.order ? issueSelection(p
 const { hasPermission } = usePermissions()
 const draft = !props.order || props.order.status === 'PENDING'
 const canConfirm = computed(() => draft && !props.issuing && hasPermission('ORDERS_CONFIRM'))
-const percentMode = ref(!lines.value.some(row => row.discountedPrice != null))
-function percent(row: Draft) {
-  if (row.percent != null) return row.percent
-  if (row.discountedPrice != null && row.unitPrice) return Math.round((1 - row.discountedPrice / row.unitPrice) * 10000) / 100
-}
-function setPercent(row: Draft, value: number | null | undefined) {
-  row.percent = value || undefined
-  if (row.percent == null) row.discountedPrice = null
-  else updateDiscount(row)
-}
-function updateDiscount(row: Draft) {
-  if (!percentMode.value) {
-    row.percent = undefined
-    return
-  }
-  if (row.percent == null) return
-  row.discountedPrice = row.unitPrice ? discountPrice(row.unitPrice, row.percent) : null
-}
-
 const stocks = ref(new Map<number, number>())
 const stockError = ref(false)
 watch([storage, () => lines.value.map(row => row.product.id)], async ([code, ids], _, cleanup) => {
@@ -234,8 +207,9 @@ function money(value?: number | null) {
   return value == null ? '—' : formatter.value.format(value)
 }
 function lineTotal(row: Draft) {
-  const price = props.issuing ? row.effectivePrice : row.discountedPrice ?? row.unitPrice
-  return price == null ? undefined : Math.round(price * 100) * quantity(row) / 100
+  return props.issuing
+    ? orderLineTotal(quantity(row), row.effectivePrice)
+    : orderLineTotal(quantity(row), row.unitPrice, row.discountedPrice)
 }
 const unpriced = computed(() => props.issuing ? 0 : lines.value.filter(row => row.unitPrice == null).length)
 const discount = computed(() => lines.value.reduce((sum, row) => {
@@ -266,7 +240,6 @@ function add(product: ProductSearchModel) {
   if (replacement) {
     if (replacement.product.id !== product.id) {
       replacement.product = selected
-      replacement.percent = undefined
       replacement.unitPrice = null
       replacement.discountedPrice = null
     }
@@ -359,7 +332,6 @@ th:nth-child(2), .product { text-align: left; }
 .qty { width: 118px; }
 .price { width: 142px; }
 .sum { min-width: 96px; }
-.mode { cursor: pointer; color: var(--el-color-primary); border: none; background: none; font: inherit; text-transform: inherit; padding: 0; }
 .el-input-number { width: 100%; min-width: 76px; }
 .price .el-input-number { min-width: 112px; }
 .el-input-number :deep(.el-input__inner) { text-align: right; font-variant-numeric: tabular-nums; }

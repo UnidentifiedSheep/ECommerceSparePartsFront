@@ -45,8 +45,9 @@ export function groupOrderSales(items: NonNullable<OrderSalesQuery['orders']['by
   return [...groups.values()].sort((a, b) => Date.parse(b.saleDatetime) - Date.parse(a.saleDatetime))
 }
 
-export function discountPrice(price: number, percent: number) {
-  return Math.round(Math.round(price * 100) * (10000 - Math.round(percent * 100)) / 10000) / 100
+export function orderLineTotal(count: number, unitPrice?: number | null, discountedPrice?: number | null) {
+  const price = discountedPrice ?? unitPrice
+  return price == null ? undefined : Math.round(price * 100) * count / 100
 }
 
 export function availableIssue(items: OrderLine[], stock: Map<number, number>) {
