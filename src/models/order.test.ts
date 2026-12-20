@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupOrderSales, issueSelection, validOrderLine, type OrderLine } from './order'
+import { availableIssue, discountPrice, groupOrderSales, issueSelection, validOrderLine, type OrderLine } from './order'
 
 const line: OrderLine = {
   id: 21, count: 6, issuedQuantity: 2, remainingQuantity: 4, unitPrice: 125, effectivePrice: 99.95,
@@ -34,4 +34,14 @@ describe('order fulfillment', () => {
     ])
     expect(sales.map(sale => sale.lines.map(item => item.id))).toEqual([[1, 3], [2]])
   })
+})
+
+it('allocates warehouse stock once across duplicate products', () => {
+  expect(availableIssue([line, { ...line, id: 22 }], new Map([[4, 5]]))).toEqual({ 21: 4, 22: 1 })
+  expect(availableIssue([line], new Map())).toEqual({ 21: 0 })
+})
+
+it('rounds a percentage discount per unit to the nearest cent', () => {
+  expect(discountPrice(2244, 5)).toBe(2131.8)
+  expect(discountPrice(1.01, 50)).toBe(0.51)
 })

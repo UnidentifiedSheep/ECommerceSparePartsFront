@@ -44,3 +44,19 @@ export function groupOrderSales(items: NonNullable<OrderSalesQuery['orders']['by
   }
   return [...groups.values()].sort((a, b) => Date.parse(b.saleDatetime) - Date.parse(a.saleDatetime))
 }
+
+export function discountPrice(price: number, percent: number) {
+  return Math.round(Math.round(price * 100) * (10000 - Math.round(percent * 100)) / 10000) / 100
+}
+
+export function availableIssue(items: OrderLine[], stock: Map<number, number>) {
+  const available = new Map(stock)
+  const amounts: Record<number, number> = {}
+  for (const item of items) {
+    const left = Math.max(0, available.get(item.product.id) ?? 0)
+    const quantity = Math.min(item.remainingQuantity, left)
+    amounts[item.id] = quantity
+    available.set(item.product.id, left - quantity)
+  }
+  return amounts
+}

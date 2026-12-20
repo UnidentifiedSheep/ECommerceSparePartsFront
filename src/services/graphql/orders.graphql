@@ -72,7 +72,7 @@ query OrderHistoryPage($id: UUID!, $pagination: PaginationInput!) {
   }
 }
 
-mutation UpsertOrder($input: UpsertOrderInput!) { orders { upsert(input: $input) { id } } }
+mutation UpsertOrder($input: UpsertOrderInput!) { orders { upsert(input: $input) { id rowVersion } } }
 mutation ConfirmOrder($input: ChangeOrderStatusInput!) { orders { confirm(input: $input) { id } } }
 mutation CancelOrder($input: ChangeOrderStatusInput!) { orders { cancel(input: $input) { id } } }
 mutation IssueOrder($input: IssueOrderInput!) { orders { issue(input: $input) { id } } }

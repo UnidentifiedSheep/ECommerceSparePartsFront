@@ -35,7 +35,7 @@ export async function getOrderSales(id: string) {
 export async function upsertOrder(input: UpsertOrderInput) {
   const { data } = await operationRequest(graphqlClient.mutate({ mutation: UpsertOrderDocument, variables: { input } }))
   if (!data) throw new Error(t('orders.failed'))
-  return data.orders.upsert.id
+  return data.orders.upsert
 }
 
 export async function issueOrder(input: IssueOrderInput) {

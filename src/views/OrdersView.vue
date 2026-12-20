@@ -236,8 +236,8 @@ function show(mode: 'create' | 'edit' | 'issue') {
   issuing.value = mode === 'issue'
   dialog.value = true
 }
-function saved(id: string) {
-  ElMessage.success(t('orders.saved'))
+function saved(id: string, confirmationFailed = false) {
+  if (!confirmationFailed) ElMessage.success(t('orders.saved'))
   void load(selected.value?.id === id ? page.value : 0, false, id)
 }
 function routeOrderId() {
