@@ -954,6 +954,7 @@ enum OrderFulfillmentStatus {
 }
 
 type OrderFulfillment {
+  order: Order!
   quantity: Int!
   saleContent: SaleContent!
 }
@@ -1665,6 +1666,7 @@ type Sale {
 }
 
 type SaleContent {
+  orderFulfillment: OrderFulfillment
   sale: Sale!
   details: [SaleContentDetail!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
   id: Int!

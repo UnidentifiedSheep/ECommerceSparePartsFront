@@ -63,7 +63,7 @@
           <div class="section-header">
             <div>
               <div class="section-title">{{ t('sales.parameters') }}</div>
-              <div class="section-subtitle">{{ t('sales.editParametersHint') }}</div>
+              <div class="section-subtitle">{{ t(hasOrderItems ? 'orders.locked' : 'sales.editParametersHint') }}</div>
             </div>
           </div>
 
@@ -86,7 +86,7 @@
             </el-form-item>
 
             <el-form-item :label="t('common.labels.currency')" class="span-6">
-              <el-select v-model="form.currencyId" class="w-full" :placeholder="t('sales.selectCurrency')">
+              <el-select v-model="form.currencyId" :disabled="hasOrderItems" class="w-full" :placeholder="t('sales.selectCurrency')">
                 <el-option
                   v-for="currency in currencies"
                   :key="currency.id"
@@ -193,6 +193,10 @@
                     </div>
                     <div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                       <span class="sku-pill">{{ item.product.sku || '—' }}</span>
+                      <RouterLink v-if="item.orderId" :to="{ name: 'orders', query: { orderId: item.orderId } }"
+                        target="_blank" rel="noopener" class="text-[var(--app-primary)]" @click.stop>
+                        {{ t('orders.fromOrder') }} ↗
+                      </RouterLink>
                       <button
                         type="button"
                         class="stock-badge"
@@ -213,6 +217,7 @@
                     <span>{{ t('common.labels.count') }}</span>
                     <el-input-number
                       v-model="item.count"
+                      :disabled="!!item.orderId"
                       data-line-field="count"
                       :min="1"
                       :precision="0"
@@ -225,7 +230,7 @@
                   </label>
                   <label :class="{ 'item-field--error': item.price <= 0 }">
                     <span>{{ t('common.labels.price') }}</span>
-                    <el-input-number v-model="item.price" data-line-field="price" :min="0" :precision="2" :controls="false" class="w-full" />
+                    <el-input-number v-model="item.price" :disabled="!!item.orderId" data-line-field="price" :min="0" :precision="2" :controls="false" class="w-full" />
                     <small v-if="item.price <= 0" class="item-field-error">
                       {{ t('sales.priceRequired') }}
                     </small>
@@ -238,7 +243,7 @@
                       :max="item.price"
                       :precision="2"
                       :controls="false"
-                      :disabled="item.discountMode !== 'Manual'"
+                      :disabled="!!item.orderId || item.discountMode !== 'Manual'"
                       :placeholder="item.discountMode === 'Manual' ? t('sales.defaultPrice') : t('sales.auto')"
                       class="w-full"
                     />
@@ -262,6 +267,7 @@
                 <el-input v-model="item.comment" :placeholder="t('sales.itemCommentPlaceholder')" clearable />
                 <el-radio-group
                   v-model="item.discountMode"
+                  :disabled="!!item.orderId"
                   size="small"
                   class="discount-mode"
                   @change="onItemDiscountModeChange(item)"
@@ -306,6 +312,7 @@
       :quantity="selectedHistoryItem?.count"
       :selection-key="selectedHistoryItemIndex ?? undefined"
       :disabled="isSaving || reloadingDocument"
+      :read-only="!!selectedHistoryItem?.orderId"
       @apply-price="applyHistoryPrice"
       @apply-recommended-price="applyRecommendedPrice"
     />
@@ -370,6 +377,7 @@ interface EditSaleProductForm {
 }
 
 interface EditSaleItemForm {
+  orderId?: string
   id?: number | null
   product: EditSaleProductForm
   availableStock: number
@@ -424,6 +432,7 @@ const form = reactive({
   items: [] as EditSaleItemForm[],
 })
 
+const hasOrderItems = computed(() => form.items.some(item => item.orderId))
 const selectedCurrency = computed(() => (
   props.currencies.find((currency) => currency.id === form.currencyId)
 ))
@@ -504,6 +513,7 @@ function resetForm() {
       const priceWithDiscount = item.discountedPrice
       return {
         id: item.id,
+        orderId: item.orderFulfillment?.order.id,
         product: {
           id: item.product.id!,
           sku: item.product.sku ?? '',
@@ -598,7 +608,16 @@ async function loadProductStorageStock(productId: number) {
   }
 }
 
-function removeItem(index: number) {
+async function removeItem(index: number) {
+  const item = form.items[index]
+  if (item?.orderId) {
+    try {
+      await ElMessageBox.confirm(t('orders.removeLine', { sku: item.product.sku, count: item.count }), t('common.actions.delete'), {
+        type: 'warning', confirmButtonText: t('common.actions.delete'), cancelButtonText: t('common.actions.cancel'),
+      })
+    } catch { return }
+    if (!isOpen.value || isSaving.value || form.items[index] !== item) return
+  }
   form.items.splice(index, 1)
   if (form.items.length === 0) {
     selectedHistoryItemIndex.value = null
@@ -621,7 +640,7 @@ function selectHistoryItem(index: number) {
 
 function applyHistoryPrice(entry: ProductSaleHistoryModel) {
   const item = selectedHistoryItem.value
-  if (!item || isSaving.value || entry.currencyId !== form.currencyId) return
+  if (!item || item.orderId || isSaving.value || entry.currencyId !== form.currencyId) return
   item.price = entry.originalPrice
   item.priceWithDiscount = entry.discountedPrice
   item.discountMode = 'Manual'
@@ -629,7 +648,7 @@ function applyHistoryPrice(entry: ProductSaleHistoryModel) {
 
 function applyRecommendedPrice(value: AppliedPriceRecommendation) {
   const item = selectedHistoryItem.value
-  if (!item || isSaving.value || value.productId !== item.product.id || value.currencyId !== form.currencyId
+  if (!item || item.orderId || isSaving.value || value.productId !== item.product.id || value.currencyId !== form.currencyId
     || value.storageCode !== props.sale?.storageCode || value.quantity !== item.count || value.selectionKey !== selectedHistoryItemIndex.value) return
   item.discountMode = 'Manual'
   item.price = value.unitPrice
@@ -661,7 +680,7 @@ function roundMoney(value: number) {
 
 function applyDiscountModesToItems() {
   form.items.forEach((item) => {
-    if (item.discountMode === 'Sale') {
+    if (!item.orderId && item.discountMode === 'Sale') {
       item.priceWithDiscount = calculateSaleDiscountPrice(item.price)
     }
   })
@@ -836,14 +855,14 @@ watch(isOpen, (open) => {
 watch(() => form.applySaleDiscountToAll, (enabled) => {
   if (enabled) {
     form.items.forEach((item) => {
-      item.discountMode = 'Sale'
+      if (!item.orderId) item.discountMode = 'Sale'
     })
     applyDiscountModesToItems()
     return
   }
 
   form.items.forEach((item) => {
-    if (item.discountMode === 'Sale') {
+    if (!item.orderId && item.discountMode === 'Sale') {
       item.discountMode = 'Manual'
       item.priceWithDiscount = undefined
     }

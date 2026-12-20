@@ -496,7 +496,7 @@ async function removeSale(sale: SaleModel) {
   if (deletingSaleId.value) return
 
   try {
-    await ElMessageBox.confirm(t('sales.deleteConfirm'), t('sales.deleteTitle'), {
+    await ElMessageBox.confirm(t('sales.deleteConfirm') + ' ' + t('orders.removeSale'), t('sales.deleteTitle'), {
       confirmButtonText: t('common.actions.delete'),
       cancelButtonText: t('common.actions.cancel'),
       type: 'warning',

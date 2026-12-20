@@ -13,6 +13,10 @@ const messages: Record<AppLocale, MessageTree> = {
   ru: {
     orders: {
       title: "Заказы",
+      fromOrder: 'Из заказа',
+      locked: 'У позиций из заказа зафиксированы количество и цена. Общая скидка на них не действует. Валюта продажи зафиксирована.',
+      removeLine: 'Удалить {sku} из продажи? После сохранения в заказ вернётся {count} шт.',
+      removeSale: 'Если в продаже есть позиции из заказов, их количество вернётся в соответствующие заказы.',
       order: "Заказ",
       create: "Создать заказ",
       edit: "Редактирование заказа",
@@ -2444,6 +2448,10 @@ const messages: Record<AppLocale, MessageTree> = {
   en: {
     orders: {
       title: "Orders",
+      fromOrder: 'From order',
+      locked: 'Order lines have fixed quantities and prices. The sale discount excludes them. The sale currency is locked.',
+      removeLine: 'Remove {sku} from the sale? Saving will return {count} units to the order.',
+      removeSale: 'Quantities issued from orders will be returned to their orders.',
       order: "Order",
       create: "Create order",
       edit: "Edit order",
@@ -4875,6 +4883,10 @@ const messages: Record<AppLocale, MessageTree> = {
   tr: {
     orders: {
       title: "Siparişler",
+      fromOrder: 'Siparişten',
+      locked: 'Sipariş kalemlerinin miktarı ve fiyatı sabittir. Genel indirim uygulanmaz. Satış para birimi sabittir.',
+      removeLine: '{sku} satıştan çıkarılsın mı? Kaydedildiğinde {count} adet siparişe iade edilecek.',
+      removeSale: 'Siparişlerden teslim edilen ürünler ilgili siparişlere iade edilecek.',
       order: "Sipariş",
       create: "Sipariş oluştur",
       edit: "Siparişi düzenle",

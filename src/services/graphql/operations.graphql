@@ -8,6 +8,7 @@ fragment SaleFields on Sale {
   comment saleDatetime totalSum rowVersion state storage { code } currency { ...OperationCurrency }
 }
 fragment SaleContentFields on SaleContent {
+  orderFulfillment { quantity order { id } }
   id count originalPrice discountedPrice totalSum comment
   product { id sku name producer { name } }
   details { id saleContentId storageContentId buyPrice count purchaseDatetime currency { ...OperationCurrency } }

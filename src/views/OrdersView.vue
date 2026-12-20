@@ -71,7 +71,7 @@
         <ZeroPagination v-model:size="size" :page="page" :has-next="hasNext" @update:page="load($event, true)" />
       </section>
       <section class="detail" v-loading="detailsLoading">
-        <DataLoadError v-if="detailError" :error="detailError" @retry="selected && select(selected, true)" />
+        <DataLoadError v-if="detailError" :error="detailError" @retry="select(selected, true, selected?.id ?? routeOrderId())" />
         <OrderDetails v-else-if="detail" :key="detail.id" :order="detail" @open="show" @saved="saved" />
         <el-empty v-else-if="!detailsLoading" :description="t('orders.choose')" />
       </section>
@@ -84,6 +84,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, shallowRef, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { refDebounced } from '@vueuse/core'
 import DocumentSearchPanel from '@/components/common/DocumentSearchPanel.vue'
@@ -109,6 +110,7 @@ import type { OrganizationSelection } from '@/models/organizationModel'
 import type { ProductSearchModel } from '@/models/productSearchModel'
 import { type OrderRow, type Order, progress } from '@/models/order'
 
+const route = useRoute()
 const { t, locale } = useI18n()
 const { hasPermission } = usePermissions()
 const allowed = computed(() => hasPermission('ORDERS_GET', 'ORDERS_GET_OWN'))
@@ -176,16 +178,16 @@ function onRowClick(row: OrderRow, column: unknown, event: MouseEvent) {
   navigation.onRowClick(row, column, event)
   void select(row, true)
 }
-async function select(row?: OrderRow, immediate = false) {
+async function select(row?: OrderRow, immediate = false, id = row?.id) {
   const request = ++selectionVersion
   delay.cancel()
   selected.value = row
   detail.value = undefined
   detailError.value = undefined
-  detailsLoading.value = !!row
-  if (!row || (!immediate && !await delay.wait())) return
+  detailsLoading.value = !!id
+  if (!id || (!immediate && !await delay.wait())) return
   try {
-    const order = await getOrder(row.id)
+    const order = await getOrder(id)
     if (request !== selectionVersion) return
     detail.value = order
     rows.value = rows.value.map(entry => entry.id === order.id ? order : entry)
@@ -220,7 +222,8 @@ async function load(target = 0, navigating = false, focusId = selected.value?.id
     rows.value = result
     hasNext.value = result.length === size.value
     const next = navigating ? result[previous ? result.length - 1 : 0] : result.find(row => row.id === focusId)
-    void select(next, true)
+    const linked = !navigating && focusId === route.query.orderId ? focusId : undefined
+    void select(next, true, next?.id ?? linked)
     if (navigating) navigation.scrollToSelected()
   } catch (error) {
     if (version === listVersion) listError.value = classifyDataLoadError(error)
@@ -238,10 +241,14 @@ function saved(id: string) {
   ElMessage.success(t('orders.saved'))
   void load(selected.value?.id === id ? page.value : 0, false, id)
 }
+function routeOrderId() {
+  return typeof route.query.orderId === 'string' ? route.query.orderId : undefined
+}
+watch(() => route.query.orderId, () => load(0, false, routeOrderId()))
 watch([party, dates, currency, products, term, filters, sortBy, size], () => load(), { deep: true })
 onMounted(async () => {
   if (!allowed.value) return
-  void load()
+  void load(0, false, routeOrderId())
   try { currencies.value = (await getCurrencies()).currencies }
   catch (error) { ElMessage.error(error instanceof Error ? error.message : t('orders.failed')) }
 })

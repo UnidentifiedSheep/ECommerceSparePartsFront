@@ -25,6 +25,10 @@
                 </strong>
                 <PositionCommentPopover :comment="row.comment" :query="searchQuery" />
               </div>
+              <RouterLink v-if="row.orderFulfillment" class="order-link"
+                :to="{ name: 'orders', query: { orderId: row.orderFulfillment.order.id } }">
+                {{ t('orders.fromOrder') }} ↗
+              </RouterLink>
               <span v-if="row.product.name && row.product.name !== row.product.sku" class="product-meta"><QueryHighlightedText :text="row.product.name" :query="searchQuery" preview /></span>
               <QueryHighlightedText v-if="row.comment" :text="row.comment" :query="searchQuery" class="product-meta product-comment-match" preview match-only />
             </div>
@@ -71,6 +75,8 @@ function formatCurrency(value: number, sign?: string) {
 </script>
 
 <style scoped>
+.order-link { color: var(--app-primary); font-size: 12px; width: fit-content; }
+.order-link:hover { text-decoration: underline; }
 .sale-details {
   display: flex;
   height: 100%;
