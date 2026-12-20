@@ -9,7 +9,7 @@
       <div class="top">
         <el-input v-model="search" :prefix-icon="Search" :placeholder="t('orders.search')" clearable />
         <nav :aria-label="t('orders.statuses')">
-          <button v-for="group in groups" :key="group.label" :aria-pressed="filters.statuses.join() === group.values.join()"
+          <button v-for="group in groups" :key="group.label" :aria-pressed="matchesStatuses(group.values)"
             @click="filters.statuses = [...group.values]">{{ t('orders.' + group.label) }}</button>
         </nav>
         <el-button :icon="Refresh" :aria-label="t('common.actions.refresh')" @click="load(page)" />
@@ -26,7 +26,7 @@
           <el-option v-for="value in choices" :key="value" :label="t('orders.' + value)" :value="value" />
         </el-select>
         <el-button :icon="Plus" @click="picker = true">{{ t('common.labels.product') }}</el-button>
-        <el-button v-if="summary || search" link type="primary" @click="reset">{{ t('common.actions.reset') }}</el-button>
+        <el-button v-if="hasFilters || search" link type="primary" @click="reset">{{ t('common.actions.reset') }}</el-button>
       </div>
       <div v-if="products.length" class="tags">
         <el-tag v-for="(product, index) in products" :key="product.id" closable @close="products.splice(index, 1)">{{ product.sku }}</el-tag>
@@ -116,7 +116,9 @@ import { type OrderRow, type Order, progress, orderTotal } from '@/models/order'
 const route = useRoute()
 const { t, locale } = useI18n()
 const { hasPermission, canReadOrders: allowed } = usePermissions()
+const defaultStatuses = ['PENDING', 'CONFIRMED', 'COMPLETED'] as const
 const groups = [
+  { label: 'withoutCancelled', values: defaultStatuses },
   { label: 'active', values: ['CONFIRMED'] },
   { label: 'drafts', values: ['PENDING'] },
   { label: 'completed', values: ['COMPLETED'] },
@@ -137,12 +139,12 @@ const shortcuts = computed(() => ['today', 'yesterday', '7', '30', 'month'].map(
   },
 })))
 const options = {
-  statuses: ['PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'],
+  statuses: [...defaultStatuses, 'CANCELLED'],
   fulfillmentStatuses: ['NONE', 'PARTIAL', 'FULL'],
   sources: ['MANUAL', 'ONLINE'],
 }
 const filters = reactive<{ statuses: OrderStatus[]; fulfillmentStatuses: OrderFulfillmentStatus[]; sources: OrderSource[] }>({
-  statuses: [], fulfillmentStatuses: [], sources: [],
+  statuses: [...defaultStatuses], fulfillmentStatuses: [], sources: [],
 })
 const columns = [
   { field: 'CREATED_AT', label: 'created', width: 110 },
@@ -158,12 +160,13 @@ const currencies = ref<CurrencyModel[]>([])
 const products = ref<ProductSearchModel[]>([])
 const search = ref<string>()
 const term = refDebounced(search, 300)
-const summary = computed(() => [
-  party.value?.organization.name, party.value?.member?.user.userName,
-  dates.value?.map(d => d.toLocaleDateString(locale.value)).join(' — '),
-  currencies.value.find(c => c.id === currency.value)?.code,
-  ...Object.values(filters).flat().map(value => t('orders.' + value)), ...products.value.map(p => p.sku),
-].filter(Boolean).join(' · '))
+function matchesStatuses(statuses: readonly OrderStatus[]) {
+  return filters.statuses.length === statuses.length && statuses.every(status => filters.statuses.includes(status))
+}
+const hasFilters = computed(() => Boolean(
+  party.value || dates.value || currency.value || products.value.length ||
+  filters.fulfillmentStatuses.length || filters.sources.length || !matchesStatuses(defaultStatuses)
+))
 function addProduct(product: ProductSearchModel) {
   if (!products.value.some(p => p.id === product.id)) products.value.push(product)
 }
@@ -173,7 +176,7 @@ function reset() {
   currency.value = undefined
   dates.value = null
   products.value = []
-  Object.assign(filters, { statuses: [], fulfillmentStatuses: [], sources: [] })
+  Object.assign(filters, { statuses: [...defaultStatuses], fulfillmentStatuses: [], sources: [] })
 }
 
 const table = ref<{ $el: HTMLElement }>()
@@ -244,7 +247,7 @@ async function load(target = 0, navigating = false, focusId = selected.value?.id
     rows.value = result
     hasNext.value = result.length === size.value
     const next = navigating ? result[previous ? result.length - 1 : 0] : result.find(row => row.id === focusId)
-    const linked = !navigating && focusId === route.query.orderId && !summary.value && !term.value ? focusId : undefined
+    const linked = !navigating && focusId === route.query.orderId && !hasFilters.value && !term.value ? focusId : undefined
     const active = next ?? (linked ? undefined : result[0])
     void select(active, true, active?.id ?? linked)
     if (navigating) navigation.scrollToSelected()
