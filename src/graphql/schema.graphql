@@ -2179,6 +2179,11 @@ input IssueOrderInput {
   rowVersion: UnsignedInt!
 }
 
+input IssueOrderItemInput {
+  orderItemId: Int!
+  quantity: Int!
+}
+
 input IssueOrdersInput {
   buyerUserId: UUID!
   comment: String
@@ -2189,11 +2194,6 @@ input IssueOrdersInput {
   payedSum: Decimal
   saleDateTime: DateTime!
   storageCode: String!
-}
-
-input IssueOrderItemInput {
-  orderItemId: Int!
-  quantity: Int!
 }
 
 input JobScheduleSortBy {
