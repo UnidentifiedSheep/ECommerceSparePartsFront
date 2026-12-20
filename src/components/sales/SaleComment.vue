@@ -6,6 +6,7 @@
       type="textarea"
       :autosize="{ minRows: 1, maxRows: compact ? 6 : 4 }"
       resize="none"
+      :maxlength="compact ? 256 : undefined"
       :placeholder="placeholder"
       :aria-label="label || placeholder"
       @focus="onFocus"

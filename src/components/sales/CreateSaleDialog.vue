@@ -6,17 +6,7 @@
         <div class="min-w-0">
           <h2>{{ t('sales.createTitle') }}</h2>
         </div>
-        <div class="sale-heading-actions">
-          <el-dropdown v-if="canImportJson" trigger="click" placement="bottom-end">
-            <el-button :icon="MoreFilled" :disabled="isSaving || jsonImportOpen" :aria-label="t('common.labels.actions')" circle text />
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item :disabled="!form.currencyId || !form.storageCode" @click="jsonImportOpen = true">{{ t('sales.jsonImport.title') }}</el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
-          <el-button :icon="Close" :disabled="isSaving || jsonImportOpen" :aria-label="t('common.actions.close')" circle text @click="closeGuard.requestClose" />
-        </div>
+        <el-button :icon="Close" :disabled="isSaving" :aria-label="t('common.actions.close')" circle text @click="closeGuard.requestClose" />
       </div>
     </template>
 
@@ -56,7 +46,7 @@
             <el-button link size="small" @click.stop="detach(item)">{{ t('orders.detach') }}</el-button>
           </div>
           <OpenOrderHint v-else-if="item.product" :key="item.product.id" :items="openItems.get(item.product.id)"
-            :can-issue="canIssue" :currency-id="form.currencyId" :linked="linked" :comment="item.comment"
+            :can-issue="canIssue" :currency-id="form.currencyId" :linked="linked"
             @attach="attachOrder(item, index, $event)" />
         </template>
         <template #quantity="{ item }">
@@ -97,7 +87,7 @@
         <strong>{{ t('orders.total') }} {{ formatCurrency(saleTotal, selectedCurrency?.code) }}</strong>
         <div class="footer-actions">
           <el-button :disabled="isSaving" @click="closeGuard.requestClose">{{ t('common.actions.cancel') }}</el-button>
-          <el-button type="primary" :disabled="!canSave || !selectedCurrency || jsonImportOpen" :aria-describedby="saveIssue ? 'sale-create-validation' : undefined" :loading="isSaving" @click="paymentOpen = true">
+          <el-button type="primary" :disabled="!canSave || !selectedCurrency" :aria-describedby="saveIssue ? 'sale-create-validation' : undefined" :loading="isSaving" @click="paymentOpen = true">
             {{ t('sales.create') }}
           </el-button>
         </div>
@@ -115,10 +105,8 @@
     />
     <SaleOrderPicker v-if="orderPicker && saleBuyer && form.storageCode && selectedCurrency"
       v-model="orderPicker" :organization-id="saleBuyer.organization.id" :buyer="saleBuyer.organization.name"
-      :storage="form.storageCode" :currency="selectedCurrency" :existing="existingImportItems" :linked="linked" @add="addOrderLines" />
+      :storage="form.storageCode" :currency="selectedCurrency" :existing="existingItems" :linked="linked" @add="addOrderLines" />
     <ProductSelectorDialog v-model="productSelectorOpen" :storage-code="form.storageCode" default-stock-sort @select="addProduct" @closed="lineNavigation.focusPending" />
-    <SaleJsonImportDialog v-model="jsonImportOpen" :storage-code="form.storageCode" :currency-id="form.currencyId"
-      :currency-label="selectedCurrency?.name" :currency-sign="selectedCurrency?.currencySign" :existing="existingImportItems" @import="addImportedItems" />
     <StorageContentBatchesDialog
       v-model="storageBatchesOpen"
       :storage-code="form.storageCode"
@@ -131,7 +119,7 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { Close, MoreFilled, TopRight } from '@element-plus/icons-vue'
+import { Close, TopRight } from '@element-plus/icons-vue'
 import { ElMessage, ElNotification } from 'element-plus'
 import DocumentPaymentDialog from '@/components/common/DocumentPaymentDialog.vue'
 import ProductSelectorDialog from '@/components/selectors/ProductSelectorDialog.vue'
@@ -139,11 +127,10 @@ import ProductSaleHistoryPanel from '@/components/sales/ProductSaleHistoryPanel.
 import type { AppliedPriceRecommendation } from '@/services/api/priceRecommendation'
 import SaleOrderPicker from './SaleOrderPicker.vue'
 import { issueOrders, type OpenOrderItem } from '@/services/api/orders'
-import { splitSaleLines, type PickedOrderLine, type OrderSaleDraft } from '@/models/orderSale'
+import { splitSaleLines, type OrderSaleDraft } from '@/models/orderSale'
 import { toUtcDateTimeString } from '@/utils/dateTime'
 import OpenOrderHint from './OpenOrderHint.vue'
 import { useOpenOrderItems } from '@/composables/useOpenOrderItems'
-import SaleJsonImportDialog from '@/components/sales/SaleJsonImportDialog.vue'
 import StorageContentBatchesDialog from '@/components/sales/StorageContentBatchesDialog.vue'
 import StorageSelector from '@/components/selectors/StorageSelector.vue'
 import OrganizationSelector from '@/components/selectors/OrganizationSelector.vue'
@@ -159,7 +146,6 @@ import { ApiError } from '@/models/errorModel'
 import { useI18n } from '@/i18n'
 import { useDialogGuard } from '@/composables/useDialogGuard.ts'
 import { usePermissions } from '@/composables/usePermissions'
-import { saleImportStockExceeded, type SaleImportRow } from '@/models/saleJsonImport'
 import { saleCreationIssue } from '@/models/saleCreationValidation'
 import { useDocumentLineNavigation } from '@/composables/useDocumentLineNavigation'
 import SaleEditor from './SaleEditor.vue'
@@ -187,7 +173,6 @@ const { locale, t } = useI18n()
 const { hasPermission, canReadOrders } = usePermissions()
 const orderPicker = ref(false)
 const canIssue = computed(() => canReadOrders.value && hasPermission('ORDERS_EDIT') && hasPermission('SALES_CREATE'))
-const canImportJson = computed(() => hasPermission('SALES_CREATE') && hasPermission('ARTICLES_GET_MAIN'))
 const isOpen = defineModel<boolean>({ required: true })
 const emit = defineEmits<{
   created: [sale: SaleModel]
@@ -196,8 +181,7 @@ const emit = defineEmits<{
 const productSelectorOpen = ref(false)
 const lineNavigation = useDocumentLineNavigation(() => productSelectorOpen.value)
 const lineNavigationRoot = lineNavigation.root
-const jsonImportOpen = ref(false)
-const existingImportItems = computed(() => form.items.flatMap(item => item.product ? [{ productId: item.product.id, count: item.count }] : []))
+const existingItems = computed(() => form.items.flatMap(item => item.product ? [{ productId: item.product.id, count: item.count }] : []))
 const storageBatchesOpen = ref(false)
 const storageBatchesProduct = ref<ProductSearchModel>()
 const selectedHistoryItemIndex = ref<number | null>(null)
@@ -222,13 +206,13 @@ const saleBuyer = computed(() => props.draftSale?.buyer ?? form.buyer)
 const linked = computed(() => form.items.flatMap(item => item.source ? [item.source] : []))
 const orderCount = computed(() => new Set(linked.value.map(line => line.order.id)).size)
 
-function addOrderLines(choices: { line: PickedOrderLine; count: number }[]) {
+function addOrderLines(choices: OrderSaleDraft['choices']) {
   const first = form.items.length
-  for (const { line, count } of choices) {
+  for (const { line, count, comment = '' } of choices) {
     const { product } = line
     form.items.push({
       source: line, count, availableStock: 0, price: line.unitPrice!, priceWithDiscount: line.effectivePrice!,
-      discountMode: 'Manual', comment: '',
+      discountMode: 'Manual', comment,
       product: { ...product, producerId: product.producer.id, producerName: product.producer.name, stock: 0 },
     })
   }
@@ -239,7 +223,7 @@ function addOrderLines(choices: { line: PickedOrderLine; count: number }[]) {
 
 function attachOrder(item: SaleItemForm, index: number, line: OpenOrderItem) {
   if (item.source || !canIssue.value || !saleBuyer.value?.member || !line.unitPrice || !line.effectivePrice ||
-      item.comment.trim() || item.product?.id !== line.product.id || line.order.currency.id !== form.currencyId ||
+      item.product?.id !== line.product.id || line.order.currency.id !== form.currencyId ||
       linked.value.some(l => l.id === line.id || (l.order.id === line.order.id && l.order.rowVersion !== line.order.rowVersion))) return
   const rest = item.count - line.remainingQuantity
   if (rest > 0) {
@@ -310,25 +294,11 @@ const saveIssue = computed(() => saleCreationIssue({
   date: form.saleDateTime,
   stockLoading: isStockLoading.value,
   stockLoadFailed: stockLoadFailed.value,
-  importing: jsonImportOpen.value,
   items: form.items.map(item => ({ productId: item.product?.id, count: item.count, available: availableStockForItem(item), price: item.price, discountedPrice: item.priceWithDiscount })),
 }))
 const canSave = computed(() => !saveIssue.value && (!linked.value.length || canIssue.value))
 
-const closeGuard = useDialogGuard(isOpen, computed(() => isSaving.value || jsonImportOpen.value), () => ({ ...form, saleDiscount: saleDiscount.value, items: form.items.map(({ product, count, price, priceWithDiscount, discountMode, comment, source }) => ({ orderItemId: source?.id, productId: product?.id, count, price, priceWithDiscount, discountMode, comment })) }))
-
-function addImportedItems(rows: SaleImportRow[]) {
-  if (isSaving.value || !canImportJson.value || !form.currencyId || !form.storageCode || rows.some(row => !row.product || saleImportStockExceeded(row))) return
-  const start = form.items.length
-  const stocks = new Map(rows.flatMap(row => row.product ? [[row.product.id, row.availableStock] as const] : []))
-  form.items.forEach(item => { if (item.product && stocks.has(item.product.id)) item.availableStock = stocks.get(item.product.id)! })
-  form.items.push(...rows.map(row => ({
-    product: row.product, availableStock: row.availableStock, count: row.count, price: row.price,
-    priceWithDiscount: undefined, discountMode: 'Manual' as const, comment: '',
-  })))
-  // Imported prices are explicit; a sale-wide discount must not rewrite them.
-  selectedHistoryItemIndex.value = start
-}
+const closeGuard = useDialogGuard(isOpen, isSaving, () => ({ ...form, saleDiscount: saleDiscount.value, items: form.items.map(({ product, count, price, priceWithDiscount, discountMode, comment, source }) => ({ orderItemId: source?.id, productId: product?.id, count, price, priceWithDiscount, discountMode, comment })) }))
 
 function resetForm() {
   ++stockRequestId

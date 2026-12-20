@@ -71,6 +71,9 @@
                 <span class="muted"> · {{ row.product.producer.name }}</span>
                 <div class="name">{{ row.product.name }}</div>
                 <small v-if="issuing">{{ t('orders.unitPrice') }} · {{ money(row.effectivePrice) }}</small>
+                <SaleComment v-if="issuing && row.id != null && quantity(row) > 0" compact
+                  :model-value="lineComments[row.id] ?? ''" @update:model-value="lineComments[row.id] = $event"
+                  :placeholder="t('sales.addComment')" :label="t('sales.itemCommentPlaceholder') + ' ' + row.product.sku" />
               </td>
               <td v-if="issuing">{{ row.remainingQuantity }}</td>
               <td v-if="storage" :class="{ warning: exceeds(row) }">{{ stocks.get(row.product.id) ?? '—' }}</td>
@@ -137,6 +140,7 @@ import { useSelectInfiniteScroll } from '@/composables/useSelectInfiniteScroll'
 import OrganizationSelector from '@/components/selectors/OrganizationSelector.vue'
 import StorageSelector from '@/components/selectors/StorageSelector.vue'
 import ProductSelectorDialog from '@/components/selectors/ProductSelectorDialog.vue'
+import SaleComment from '@/components/sales/SaleComment.vue'
 import DocumentPaymentDialog from '@/components/common/DocumentPaymentDialog.vue'
 import { getProductsAvailableStock } from '@/services/api/products'
 import { usePermissions } from '@/composables/usePermissions'
@@ -171,9 +175,10 @@ const payment = ref(false)
 const busy = ref(false)
 type Draft = Pick<OrderLine, 'product' | 'issuedQuantity' | 'count' | 'unitPrice' | 'discountedPrice'> & Partial<Pick<OrderLine, 'id' | 'remainingQuantity' | 'effectivePrice'>>
 const lines = ref<Draft[]>(props.order?.items.map(item => ({ ...item })) ?? [])
+const lineComments = ref<Record<number, string>>({})
 const amounts = ref<Record<number, number>>(Object.fromEntries(lines.value.map(item => [item.id, item.remainingQuantity ?? 0])))
 const hasIssued = lines.value.some(line => line.issuedQuantity > 0)
-const selection = computed(() => props.issuing && props.order ? issueSelection(props.order.items, amounts.value) : undefined)
+const selection = computed(() => props.issuing && props.order ? issueSelection(props.order.items, amounts.value, lineComments.value) : undefined)
 const { hasPermission } = usePermissions()
 const draft = !props.order || props.order.status === 'PENDING'
 const canConfirm = computed(() => draft && !props.issuing && hasPermission('ORDERS_CONFIRM'))
@@ -236,7 +241,7 @@ const warning = computed(() => {
 })
 const valid = computed(() => props.issuing ? !warning.value : Boolean((props.order || party.value) && currencyId.value && lines.value.length
   && lines.value.every(line => validOrderLine(line, props.order?.status === 'CONFIRMED'))))
-const guard = useDialogGuard(open, busy, () => [party.value, buyer.value, storage.value, currencyId.value, date.value, comment.value, lines.value, amounts.value])
+const guard = useDialogGuard(open, busy, () => [party.value, buyer.value, storage.value, currencyId.value, date.value, comment.value, lines.value, amounts.value, lineComments.value])
 
 let replacement: Draft | undefined
 function pick(row?: Draft) {
@@ -290,7 +295,7 @@ const draftSale = computed<OrderSaleDraft | undefined>(() => {
     choices: order.items.flatMap(item => {
       const count = amounts.value[item.id]
       if (!count || !item.remainingQuantity) return []
-      return [{ line: { ...item, order: { id, rowVersion, createdAt, currency } }, count }]
+      return [{ line: { ...item, order: { id, rowVersion, createdAt, currency } }, count, comment: lineComments.value[item.id] }]
     }),
   }
 })

@@ -1,5 +1,7 @@
 import type { OrderDetailsFragment, OrderSummaryFragment, OrderSalesQuery } from '@/graphql/generated/graphql'
 
+import { issueLine } from './orderSale'
+
 export type Order = OrderDetailsFragment
 export type OrderRow = OrderSummaryFragment
 export type OrderLine = Order['items'][number]
@@ -19,14 +21,14 @@ export function validOrderLine(line: { count: number; issuedQuantity: number; un
     && (discountedPrice == null || (unitPrice != null && discountedPrice > 0 && discountedPrice <= unitPrice))
 }
 
-export function issueSelection(items: OrderLine[], amounts: Record<number, number>) {
+export function issueSelection(items: OrderLine[], amounts: Record<number, number>, comments: Record<number, string> = {}) {
   const lines = []
   let cents = 0
   for (const item of items) {
     const quantity = amounts[item.id]
     if (quantity === 0 || !item.remainingQuantity) continue
     if (quantity == null || !Number.isInteger(quantity) || quantity < 0 || quantity > item.remainingQuantity || item.effectivePrice == null) return
-    lines.push({ orderItemId: item.id, quantity })
+    lines.push(issueLine(item.id, quantity, comments[item.id]))
     cents += Math.round(item.effectivePrice * quantity * 100)
   }
   if (lines.length) return { lines, total: cents / 100 }

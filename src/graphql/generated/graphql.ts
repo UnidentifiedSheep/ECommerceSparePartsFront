@@ -481,6 +481,7 @@ export type IssueOrderInput = {
 };
 
 export type IssueOrderItemInput = {
+  comment?: string | null | undefined;
   orderItemId: number;
   quantity: number;
 };

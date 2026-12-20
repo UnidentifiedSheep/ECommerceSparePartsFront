@@ -38,7 +38,7 @@
       </template>
     </template>
     <div class="actions">
-      <strong v-if="data" role="status">{{ t('sales.jsonImport.summary', { count: data.group.rows.length, total: money(total) }) }}</strong>
+      <strong v-if="data" role="status">{{ t('purchases.jsonImport.summary', { count: data.group.rows.length, total: money(total) }) }}</strong>
       <div>
         <el-button :disabled="busy" @click="guard.requestClose">{{ t('common.actions.cancel') }}</el-button>
         <el-button v-if="data && needsResolve" :loading="busy" @click="retry">{{ t('products.groupImport.recheck') }}</el-button>

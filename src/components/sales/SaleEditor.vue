@@ -47,7 +47,7 @@
               <td class="product">
                 <b>{{ item.product?.sku }}</b> <span v-if="item.product?.producerName">· {{ item.product.producerName }}</span>
                 <div :title="item.product?.name">{{ item.product?.name }}</div>
-                <SaleComment v-if="!item.source" v-model="item.comment" compact
+                <SaleComment v-model="item.comment" compact
                   :placeholder="t('sales.addComment')" :label="t('sales.itemCommentPlaceholder') + ' ' + item.product?.sku" />
                 <slot name="product" :item="item" :index="i" />
               </td>

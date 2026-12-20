@@ -30,7 +30,7 @@ describe('GraphQL operation contracts', () => {
     vi.mocked(graphqlClient.mutate).mockResolvedValueOnce({ data: { orders: { issue: sale } } } as never)
     const request = {
       organizationId: org.id, buyerUserId: user.id, saleDateTime: sale.saleDatetime, storageCode: sale.storage.code,
-      orders: [{ orderId: 'order-1', rowVersion: 3, items: [{ orderItemId: 10, quantity: 1 }] }],
+      orders: [{ orderId: 'order-1', rowVersion: 3, items: [{ orderItemId: 10, quantity: 1, comment: 'под заказ' }] }],
       extraLines: [{ productId: 1, count: 1, originalPrice: 100, discountedPrice: 90 }],
       payedSum: 50, forcePayment: true,
     }

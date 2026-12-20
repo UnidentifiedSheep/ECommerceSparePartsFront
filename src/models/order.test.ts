@@ -9,7 +9,12 @@ const line: OrderLine = {
 describe('order fulfillment', () => {
   it('charges only selected quantities at the effective price, using order line IDs', () => {
     const selection = issueSelection([line, { ...line, id: 22 }], { 21: 3, 22: 0 })
-    expect(selection).toEqual({ lines: [{ orderItemId: 21, quantity: 3 }], total: 299.85 })
+    expect(selection).toEqual({ lines: [{ orderItemId: 21, quantity: 3, comment: null }], total: 299.85 })
+  })
+
+  it('keeps comments by order item and skips unselected rows', () => {
+    const selection = issueSelection([line, { ...line, id: 22 }], { 21: 0, 22: 1 }, { 21: 'skip', 22: '  под заказ  ' })
+    expect(selection?.lines).toEqual([{ orderItemId: 22, quantity: 1, comment: 'под заказ' }])
   })
 
   it.each([-1, 0, 0.1, 5, NaN])('rejects invalid or empty issues (%s)', quantity => {

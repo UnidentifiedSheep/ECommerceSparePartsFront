@@ -31,14 +31,12 @@ const props = defineProps<{
   canIssue: boolean
   currencyId?: number
   linked: OpenOrderItem[]
-  comment: string
 }>()
 const emit = defineEmits<{ attach: [line: OpenOrderItem] }>()
 function reason(line: OpenOrderItem) {
   if (props.linked.some(item => item.id === line.id)) return t('orders.alreadyAdded')
   if (line.order.currency.id !== props.currencyId) return t('orders.currencyMismatch')
   if (props.linked.some(item => item.order.id === line.order.id && item.order.rowVersion !== line.order.rowVersion)) return t('orders.changed')
-  if (props.comment.trim()) return t('orders.clearComment')
   if (!line.unitPrice || !line.effectivePrice) return t('orders.needPrice')
 }
 const { t, locale } = useI18n()

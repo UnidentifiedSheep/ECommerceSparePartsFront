@@ -10,7 +10,7 @@
 :global(.sale-editor-dialog > .el-dialog__header) { padding: 12px 20px; border-bottom: 1px solid var(--app-border); }
 :global(.sale-editor-dialog > .el-dialog__body) { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0; }
 :global(.sale-editor-dialog .editor-root) { flex: 1; min-height: 0; }
-:global(.sale-editor-dialog .dialog-heading), :global(.sale-editor-dialog .sale-heading-actions),
+:global(.sale-editor-dialog .dialog-heading),
 :global(.sale-editor-dialog .dialog-footer), :global(.sale-editor-dialog .footer-actions) {
   display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
 }

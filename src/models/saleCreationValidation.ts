@@ -6,7 +6,6 @@ export interface SaleCreationValidationInput {
   date?: string | null
   stockLoading: boolean
   stockLoadFailed: boolean
-  importing: boolean
   items: Array<{
     productId?: number
     count?: number
@@ -16,7 +15,7 @@ export interface SaleCreationValidationInput {
   }>
 }
 
-export type SaleCreationIssueCode = 'buyer' | 'buyerMember' | 'currency' | 'storage' | 'date' | 'items' | 'stockLoading' | 'stockLoadFailed' | 'importing' | 'product' | 'count' | 'stock' | 'price' | 'discount'
+export type SaleCreationIssueCode = 'buyer' | 'buyerMember' | 'currency' | 'storage' | 'date' | 'items' | 'stockLoading' | 'stockLoadFailed' | 'product' | 'count' | 'stock' | 'price' | 'discount'
 export interface SaleCreationIssue { code: SaleCreationIssueCode; position?: number }
 
 export function saleCreationIssue(input: SaleCreationValidationInput): SaleCreationIssue | undefined {
@@ -26,7 +25,6 @@ export function saleCreationIssue(input: SaleCreationValidationInput): SaleCreat
   if (!Number.isSafeInteger(input.currencyId) || input.currencyId! <= 0) return { code: 'currency' }
   if (!input.date || !Number.isFinite(new Date(input.date).getTime())) return { code: 'date' }
   if (!input.items.length) return { code: 'items' }
-  if (input.importing) return { code: 'importing' }
   if (input.stockLoading) return { code: 'stockLoading' }
   if (input.stockLoadFailed) return { code: 'stockLoadFailed' }
   const invalidCount = input.items.findIndex(item => !Number.isSafeInteger(item.count) || item.count! <= 0)

@@ -1,8 +1,12 @@
-import type { IssueExtraLineInput, IssueOrderInput } from '@/graphql/generated/graphql'
+import type { IssueExtraLineInput, IssueOrderInput, IssueOrderItemInput } from '@/graphql/generated/graphql'
 import type { OpenOrderItem, OrderForSale } from '@/services/api/orders'
 import type { NewSaleContentRequest } from '@/services/api/sales'
 
 export type PickedOrderLine = OpenOrderItem & { product: OrderForSale['items'][number]['product'] }
+
+export function issueLine(orderItemId: number, quantity: number, comment?: string | null): IssueOrderItemInput {
+  return { orderItemId, quantity, comment: comment?.trim() || null }
+}
 
 export function splitSaleLines(lines: (NewSaleContentRequest & { source?: OpenOrderItem })[]) {
   const groups = new Map<string, IssueOrderInput>()
@@ -18,7 +22,7 @@ export function splitSaleLines(lines: (NewSaleContentRequest & { source?: OpenOr
     if (group.rowVersion !== rowVersion || ids.has(source.id) || source.product.id !== productId ||
         count > source.remainingQuantity || !Number.isSafeInteger(count) || count < 1) return
     ids.add(source.id)
-    group.items.push({ orderItemId: source.id, quantity: count })
+    group.items.push(issueLine(source.id, count, comment))
     groups.set(id, group)
   }
   return { orders: [...groups.values()], extraLines }
@@ -39,5 +43,5 @@ export interface OrderSaleDraft {
   currencyId: number
   saleDateTime: string
   comment: string
-  choices: { line: PickedOrderLine; count: number }[]
+  choices: { line: PickedOrderLine; count: number; comment?: string }[]
 }

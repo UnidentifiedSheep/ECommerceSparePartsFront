@@ -2180,6 +2180,7 @@ input IssueOrderInput {
 }
 
 input IssueOrderItemInput {
+  comment: String
   orderItemId: Int!
   quantity: Int!
 }

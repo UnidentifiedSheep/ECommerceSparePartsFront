@@ -14,10 +14,10 @@ function issued(id: number, orderId: string, rowVersion = 2) {
 
 describe('mixed sale', () => {
   it('groups quantities by order and leaves ordinary lines of the same product independent', () => {
-    expect(splitSaleLines([issued(1, 'a'), extra, issued(2, 'b', 8), issued(3, 'a')])).toEqual({
+    expect(splitSaleLines([{ ...issued(1, 'a'), comment: 'first' }, extra, issued(2, 'b', 8), { ...issued(3, 'a'), comment: 'third' }])).toEqual({
       orders: [
-        { orderId: 'a', rowVersion: 2, items: [{ orderItemId: 1, quantity: 2 }, { orderItemId: 3, quantity: 2 }] },
-        { orderId: 'b', rowVersion: 8, items: [{ orderItemId: 2, quantity: 2 }] },
+        { orderId: 'a', rowVersion: 2, items: [{ orderItemId: 1, quantity: 2, comment: 'first' }, { orderItemId: 3, quantity: 2, comment: 'third' }] },
+        { orderId: 'b', rowVersion: 8, items: [{ orderItemId: 2, quantity: 2, comment: null }] },
       ],
       extraLines: [{ productId: 7, count: 2, originalPrice: 105, discountedPrice: 99.95, comment: 'extra' }],
     })
