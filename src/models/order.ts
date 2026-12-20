@@ -60,3 +60,15 @@ export function availableIssue(items: OrderLine[], stock: Map<number, number>) {
   }
   return amounts
 }
+
+export function orderTotal(row: Pick<OrderRow, 'items'>) {
+  if (!row.items.length || row.items.some(item => item.totalPrice == null)) return null
+  return row.items.reduce((sum, item) => sum + Math.round(item.totalPrice! * 100), 0) / 100
+}
+
+export function orderAmounts(row: Pick<Order, 'items'>) {
+  const total = orderTotal(row)
+  if (total == null) return
+  const issued = row.items.reduce((sum, item) => sum + Math.round((item.effectivePrice ?? 0) * 100) * item.issuedQuantity, 0) / 100
+  return { total, issued, remaining: Math.round((total - issued) * 100) / 100 }
+}

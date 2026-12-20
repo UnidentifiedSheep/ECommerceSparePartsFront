@@ -692,6 +692,7 @@ type Order {
 }
 
 type OrderFulfillment {
+  maxQuantity: Int!
   order: Order!
   quantity: Int!
   saleContent: SaleContent! @cost(weight: "10")
@@ -722,6 +723,7 @@ type OrderHistory {
 }
 
 type OrderItem {
+  order: Order!
   count: Int!
   discountedPrice: Decimal
   effectivePrice: Decimal
@@ -762,6 +764,7 @@ type OrderMutations {
 }
 
 type OrderQueries {
+  openItems(input: GetOpenOrderItemsInput!): [OrderItem!]!
   byId(id: UUID!): Order
     @authorize(policy: "GraphQL.Permission.Any")
     @cost(weight: "10")
@@ -2009,6 +2012,12 @@ input GetAnalyticsRunsInput {
   isPinned: Boolean
   periodFrom: DateTime
   periodTo: DateTime
+}
+
+input GetOpenOrderItemsInput {
+  organizationId: UUID!
+  productIds: [Int!]!
+  storageCode: String
 }
 
 input GetOrdersInput {

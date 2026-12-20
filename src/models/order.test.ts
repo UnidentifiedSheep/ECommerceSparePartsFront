@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { availableIssue, discountPrice, groupOrderSales, issueSelection, validOrderLine, type OrderLine } from './order'
+import { orderAmounts, availableIssue, discountPrice, groupOrderSales, issueSelection, validOrderLine, type OrderLine } from './order'
 
 const line: OrderLine = {
   id: 21, count: 6, issuedQuantity: 2, remainingQuantity: 4, unitPrice: 125, effectivePrice: 99.95,
@@ -44,4 +44,9 @@ it('allocates warehouse stock once across duplicate products', () => {
 it('rounds a percentage discount per unit to the nearest cent', () => {
   expect(discountPrice(2244, 5)).toBe(2131.8)
   expect(discountPrice(1.01, 50)).toBe(0.51)
+})
+
+it('splits the order total using issued units at the discounted price', () => {
+  expect(orderAmounts({ items: [line] })).toEqual({ issued: 199.9, remaining: 399.8, total: 599.7 })
+  expect(orderAmounts({ items: [line, { ...line, totalPrice: null }] })).toBeUndefined()
 })

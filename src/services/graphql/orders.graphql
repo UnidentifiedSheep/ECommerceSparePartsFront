@@ -4,7 +4,7 @@ fragment OrderSummary on Order {
   user { id userName }
   storage { code }
   currency { ...OperationCurrency }
-  items { id count issuedQuantity }
+  items { id count issuedQuantity totalPrice }
 }
 
 fragment OrderDetails on Order {
@@ -76,3 +76,13 @@ mutation UpsertOrder($input: UpsertOrderInput!) { orders { upsert(input: $input)
 mutation ConfirmOrder($input: ChangeOrderStatusInput!) { orders { confirm(input: $input) { id } } }
 mutation CancelOrder($input: ChangeOrderStatusInput!) { orders { cancel(input: $input) { id } } }
 mutation IssueOrder($input: IssueOrderInput!) { orders { issue(input: $input) { id } } }
+
+query OpenOrderItems($input: GetOpenOrderItemsInput!) {
+  orders {
+    openItems(input: $input) {
+      id remainingQuantity effectivePrice
+      product { id }
+      order { id createdAt currency { code } }
+    }
+  }
+}

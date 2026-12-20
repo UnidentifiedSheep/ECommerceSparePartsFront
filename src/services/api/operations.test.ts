@@ -35,11 +35,12 @@ describe('GraphQL operation contracts', () => {
     await expect(getSaleContent('missing', false)).rejects.toThrow('Sale not found')
   })
   it('keeps the order link for a reader with order access', async () => {
-    const orderFulfillment = { quantity: 2, order: { id: 'order-1' } }
+    const orderFulfillment = { quantity: 2, maxQuantity: 5, order: { id: 'order-1' } }
     const line = { id: 1, count: 2, product, details: [], orderFulfillment }
     vi.mocked(graphqlClient.query).mockResolvedValueOnce({ data: { sales: { byId: { contents: [line] } } } } as never)
     const result = await getSaleContent(sale.id, true)
     expect(vi.mocked(graphqlClient.query).mock.calls[0]![0].variables).toEqual({ id: sale.id, includeOrder: true })
+    expect(print(vi.mocked(graphqlClient.query).mock.calls[0]![0].query)).toContain('maxQuantity')
     expect(result.contents[0]?.orderFulfillment).toEqual(orderFulfillment)
   })
   it('keeps optimistic concurrency rowVersion on sale update and delete', async () => {

@@ -193,7 +193,7 @@
                     </div>
                     <div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                       <span class="sku-pill">{{ item.product.sku || '—' }}</span>
-                      <RouterLink v-if="item.orderId" :to="{ name: 'orders', query: { orderId: item.orderId } }"
+                      <RouterLink v-if="item.fulfillment" :to="{ name: 'orders', query: { orderId: item.fulfillment.order.id } }"
                         target="_blank" rel="noopener" class="text-[var(--app-primary)]" @click.stop>
                         {{ t('orders.fromOrder') }} ↗
                       </RouterLink>
@@ -213,24 +213,31 @@
                 </div>
 
                 <div class="item-controls">
-                  <label :class="{ 'item-field--error': hasStockError(item) }">
+                  <label :class="{ 'item-field--error': hasStockError(item) || overOrderLimit(item) }">
                     <span>{{ t('common.labels.count') }}</span>
                     <el-input-number
                       v-model="item.count"
-                      :disabled="!!item.orderId"
                       data-line-field="count"
                       :min="1"
                       :precision="0"
                       :controls="false"
                       class="w-full"
                     />
-                    <small v-if="hasStockError(item)" class="item-field-error">
+                    <small v-if="item.fulfillment && (!hasStockError(item) || overOrderLimit(item))" class="block" :class="overOrderLimit(item) ? 'item-field-error' : 'text-xs text-[var(--app-primary)]'">
+                      <template v-if="overOrderLimit(item) || !item.count || item.count === item.fulfillment.quantity">
+                        {{ t('orders.limit', { count: item.fulfillment.maxQuantity }) }}
+                      </template>
+                      <template v-else>
+                        {{ t(item.count < item.fulfillment.quantity ? 'orders.returnCount' : 'orders.issueExtra', { count: Math.abs(item.count - item.fulfillment.quantity) }) }}
+                      </template>
+                    </small>
+                    <small v-if="hasStockError(item)" class="block item-field-error">
                       {{ t('sales.stockExceededShort') }}
                     </small>
                   </label>
                   <label :class="{ 'item-field--error': item.price <= 0 }">
                     <span>{{ t('common.labels.price') }}</span>
-                    <el-input-number v-model="item.price" :disabled="!!item.orderId" data-line-field="price" :min="0" :precision="2" :controls="false" class="w-full" />
+                    <el-input-number v-model="item.price" :disabled="!!item.fulfillment" data-line-field="price" :min="0" :precision="2" :controls="false" class="w-full" />
                     <small v-if="item.price <= 0" class="item-field-error">
                       {{ t('sales.priceRequired') }}
                     </small>
@@ -243,7 +250,7 @@
                       :max="item.price"
                       :precision="2"
                       :controls="false"
-                      :disabled="!!item.orderId || item.discountMode !== 'Manual'"
+                      :disabled="!!item.fulfillment || item.discountMode !== 'Manual'"
                       :placeholder="item.discountMode === 'Manual' ? t('sales.defaultPrice') : t('sales.auto')"
                       class="w-full"
                     />
@@ -267,7 +274,7 @@
                 <el-input v-model="item.comment" :placeholder="t('sales.itemCommentPlaceholder')" clearable />
                 <el-radio-group
                   v-model="item.discountMode"
-                  :disabled="!!item.orderId"
+                  :disabled="!!item.fulfillment"
                   size="small"
                   class="discount-mode"
                   @change="onItemDiscountModeChange(item)"
@@ -312,7 +319,7 @@
       :quantity="selectedHistoryItem?.count"
       :selection-key="selectedHistoryItemIndex ?? undefined"
       :disabled="isSaving || reloadingDocument"
-      :read-only="!!selectedHistoryItem?.orderId"
+      :read-only="!!selectedHistoryItem?.fulfillment"
       @apply-price="applyHistoryPrice"
       @apply-recommended-price="applyRecommendedPrice"
     />
@@ -378,7 +385,7 @@ interface EditSaleProductForm {
 }
 
 interface EditSaleItemForm {
-  orderId?: string
+  fulfillment?: SaleContentModel['orderFulfillment']
   id?: number | null
   product: EditSaleProductForm
   availableStock: number
@@ -434,7 +441,7 @@ const form = reactive({
   items: [] as EditSaleItemForm[],
 })
 
-const hasOrderItems = computed(() => form.items.some(item => item.orderId))
+const hasOrderItems = computed(() => form.items.some(item => item.fulfillment))
 const selectedCurrency = computed(() => (
   props.currencies.find((currency) => currency.id === form.currencyId)
 ))
@@ -488,7 +495,7 @@ const canSave = computed(() => (
   && form.items.length > 0
   && form.items.every((item) => (
     item.product.id > 0
-    && item.count > 0
+    && Number.isInteger(item.count) && item.count > 0 && !overOrderLimit(item)
     && !hasStockError(item)
     && item.price > 0
     && effectivePriceWithDiscount(item) > 0
@@ -515,7 +522,7 @@ function resetForm() {
       const priceWithDiscount = item.discountedPrice
       return {
         id: item.id,
-        orderId: item.orderFulfillment?.order.id,
+        fulfillment: item.orderFulfillment,
         product: {
           id: item.product.id!,
           sku: item.product.sku ?? '',
@@ -612,9 +619,9 @@ async function loadProductStorageStock(productId: number) {
 
 async function removeItem(index: number) {
   const item = form.items[index]
-  if (item?.orderId) {
+  if (item?.fulfillment) {
     try {
-      await ElMessageBox.confirm(t('orders.removeLine', { sku: item.product.sku, count: item.count }), t('common.actions.delete'), {
+      await ElMessageBox.confirm(t('orders.removeLine', { sku: item.product.sku, count: item.fulfillment.quantity }), t('common.actions.delete'), {
         type: 'warning', confirmButtonText: t('common.actions.delete'), cancelButtonText: t('common.actions.cancel'),
       })
     } catch { return }
@@ -642,7 +649,7 @@ function selectHistoryItem(index: number) {
 
 function applyHistoryPrice(entry: ProductSaleHistoryModel) {
   const item = selectedHistoryItem.value
-  if (!item || item.orderId || isSaving.value || entry.currencyId !== form.currencyId) return
+  if (!item || item.fulfillment || isSaving.value || entry.currencyId !== form.currencyId) return
   item.price = entry.originalPrice
   item.priceWithDiscount = entry.discountedPrice
   item.discountMode = 'Manual'
@@ -650,7 +657,7 @@ function applyHistoryPrice(entry: ProductSaleHistoryModel) {
 
 function applyRecommendedPrice(value: AppliedPriceRecommendation) {
   const item = selectedHistoryItem.value
-  if (!item || item.orderId || isSaving.value || value.productId !== item.product.id || value.currencyId !== form.currencyId
+  if (!item || item.fulfillment || isSaving.value || value.productId !== item.product.id || value.currencyId !== form.currencyId
     || value.storageCode !== props.sale?.storageCode || value.quantity !== item.count || value.selectionKey !== selectedHistoryItemIndex.value) return
   item.discountMode = 'Manual'
   item.price = value.unitPrice
@@ -682,7 +689,7 @@ function roundMoney(value: number) {
 
 function applyDiscountModesToItems() {
   form.items.forEach((item) => {
-    if (!item.orderId && item.discountMode === 'Sale') {
+    if (!item.fulfillment && item.discountMode === 'Sale') {
       item.priceWithDiscount = calculateSaleDiscountPrice(item.price)
     }
   })
@@ -756,6 +763,10 @@ function availableProductStock(item: EditSaleItemForm) {
 
 function availableStockForItem(item: EditSaleItemForm) {
   return Math.max(availableProductStock(item) - otherItemsProductCount(item), 0)
+}
+
+function overOrderLimit(item: EditSaleItemForm) {
+  return !!item.fulfillment && item.count > item.fulfillment.maxQuantity
 }
 
 function hasStockError(item: EditSaleItemForm) {
@@ -857,14 +868,14 @@ watch(isOpen, (open) => {
 watch(() => form.applySaleDiscountToAll, (enabled) => {
   if (enabled) {
     form.items.forEach((item) => {
-      if (!item.orderId) item.discountMode = 'Sale'
+      if (!item.fulfillment) item.discountMode = 'Sale'
     })
     applyDiscountModesToItems()
     return
   }
 
   form.items.forEach((item) => {
-    if (!item.orderId && item.discountMode === 'Sale') {
+    if (!item.fulfillment && item.discountMode === 'Sale') {
       item.discountMode = 'Manual'
       item.priceWithDiscount = undefined
     }

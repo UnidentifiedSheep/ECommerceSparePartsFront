@@ -173,6 +173,7 @@
             <div>
               <div class="section-title">{{ t('sales.salePositions') }}</div>
               <div class="section-subtitle">{{ itemsSummary }}</div>
+              <small v-if="orderLookupFailed" role="status">{{ t('orders.lookupFailed') }}</small>
             </div>
             <el-button data-add-product :icon="Plus" type="primary" :disabled="!form.storageCode" @click="productSelectorOpen = true">
               {{ t('sales.addProduct') }}
@@ -214,6 +215,7 @@
                         {{ t('sales.selected') }}: {{ selectedProductCount(item).toLocaleString(locale) }}
                       </span>
                     </div>
+                    <OpenOrderHint v-if="item.product" :key="item.product.id" :items="openItems.get(item.product.id)" />
                     <div v-if="hasStockError(item)" class="stock-error">
                       {{ t('sales.stockExceeded') }}
                     </div>
@@ -359,6 +361,8 @@ import DocumentPaymentDialog from '@/components/common/DocumentPaymentDialog.vue
 import ProductSelectorDialog from '@/components/selectors/ProductSelectorDialog.vue'
 import ProductSaleHistoryPanel from '@/components/sales/ProductSaleHistoryPanel.vue'
 import type { AppliedPriceRecommendation } from '@/services/api/priceRecommendation'
+import OpenOrderHint from './OpenOrderHint.vue'
+import { useOpenOrderItems } from '@/composables/useOpenOrderItems'
 import SaleJsonImportDialog from '@/components/sales/SaleJsonImportDialog.vue'
 import StorageContentBatchesDialog from '@/components/sales/StorageContentBatchesDialog.vue'
 import StorageSelector from '@/components/selectors/StorageSelector.vue'
@@ -397,7 +401,7 @@ const props = defineProps<{
 }>()
 
 const { locale, t } = useI18n()
-const { hasPermission } = usePermissions()
+const { hasPermission, canReadOrders } = usePermissions()
 const canImportJson = computed(() => hasPermission('SALES_CREATE') && hasPermission('ARTICLES_GET_MAIN'))
 const isOpen = defineModel<boolean>({ required: true })
 const emit = defineEmits<{
@@ -430,6 +434,15 @@ const form = reactive({
   comment: '',
   applySaleDiscountToAll: false,
   items: [] as SaleItemForm[],
+})
+
+const { items: openItems, failed: orderLookupFailed } = useOpenOrderItems(() => {
+  if (!isOpen.value || !canReadOrders.value || !form.buyer || !form.storageCode) return
+  return {
+    organizationId: form.buyer.organization.id,
+    storageCode: form.storageCode,
+    productIds: form.items.flatMap(item => item.product ? [item.product.id] : []),
+  }
 })
 
 const selectedCurrency = computed(() => (

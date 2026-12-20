@@ -19,7 +19,7 @@ export interface SaleModel {
 }
 
 export interface SaleContentModel {
-  orderFulfillment?: { quantity: number; order: { id: string } } | null
+  orderFulfillment?: { quantity: number; maxQuantity: number; order: { id: string } } | null
   id: number
   count: number
   originalPrice: number

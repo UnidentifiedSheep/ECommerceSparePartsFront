@@ -1,5 +1,5 @@
 import {
-  ListOrdersDocument, OrderByIdDocument, OrderHistoryPageDocument, OrderSalesDocument,
+  OpenOrderItemsDocument, type OpenOrderItemsQuery, ListOrdersDocument, OrderByIdDocument, OrderHistoryPageDocument, OrderSalesDocument,
   CancelOrderDocument, ConfirmOrderDocument, IssueOrderDocument, UpsertOrderDocument,
   type GetOrdersInput, type IssueOrderInput, type UpsertOrderInput, type ChangeOrderStatusInput,
 } from '@/graphql/generated/graphql'
@@ -48,4 +48,26 @@ export async function changeOrderStatus(input: ChangeOrderStatusInput, action: '
   const mutation = action === 'confirm' ? ConfirmOrderDocument : CancelOrderDocument
   const { data } = await operationRequest(graphqlClient.mutate<unknown, { input: ChangeOrderStatusInput }>({ mutation, variables: { input } }))
   if (!data) throw new Error(t('orders.failed'))
+}
+
+export type OpenOrderItem = OpenOrderItemsQuery['orders']['openItems'][number]
+
+export async function getOpenOrderItems(organizationId: string, storageCode: string, productIds: number[], signal: AbortSignal) {
+  const result = new Map<number, OpenOrderItem[]>()
+  const ids = [...new Set(productIds)]
+  for (let start = 0; start < ids.length; start += 100) {
+    signal.throwIfAborted()
+    const { data } = await operationRequest(graphqlClient.query({
+      query: OpenOrderItemsDocument,
+      variables: { input: { organizationId, storageCode, productIds: ids.slice(start, start + 100) } },
+      fetchPolicy: 'no-cache',
+      context: { fetchOptions: { signal }, queryDeduplication: false },
+    }))
+    for (const item of data.orders.openItems) {
+      const group = result.get(item.product.id) ?? []
+      group.push(item)
+      result.set(item.product.id, group)
+    }
+  }
+  return result
 }
