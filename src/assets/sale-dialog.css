@@ -29,7 +29,7 @@
 .parameters :deep(.el-form-item__label) { font-size: 13px; margin-bottom: 5px; line-height: 18px; }
 .parameters :deep(.el-form-item__content) { min-width: 0; }
 .parameters :deep(.el-date-editor) { width: 100%; }
-.tools, .add-row, .actions, .price-input { display: flex; align-items: center; gap: 8px; }
+.tools, .add-row, .actions { display: flex; align-items: center; gap: 8px; }
 .tools, .add-row { flex-wrap: wrap; }
 .tools h3 { margin-right: auto; font-size: 15px; font-weight: 650; }
 .tools h3 span { color: var(--app-text-muted); font-weight: 400; }
@@ -61,14 +61,11 @@ td :deep(.error) { color: var(--el-color-danger); }
 .stock { min-height: 32px; font-weight: 600; cursor: pointer; }
 .stock:hover { text-decoration: underline; }
 .count { width: 9%; min-width: 78px; }
-.price { width: 17%; min-width: 138px; }
-.discount-price { width: 15%; min-width: 121px; }
+.price, .discount-price { width: 15%; min-width: 121px; }
 .el-input-number { width: 100%; min-width: 0; }
 .el-input-number :deep(.el-input__inner) { text-align: right; font-variant-numeric: tabular-nums; }
 .el-input-number :deep(.el-input__wrapper) { padding-inline: 8px; }
-.price-input { gap: 4px; }
-.price-input button { display: grid; place-items: center; width: 26px; height: 31px; border-radius: 5px; border: 1px solid var(--app-border); flex-shrink: 0; cursor: pointer; color: var(--app-text-muted); }
-.price-input button.current, .price-input button:hover, td .auto { color: var(--app-primary); border-color: var(--app-primary); }
+td .auto { color: var(--app-primary); }
 
 .sum { min-width: 98px; white-space: nowrap; }
 .sum strong { display: block; padding-top: 6px; }

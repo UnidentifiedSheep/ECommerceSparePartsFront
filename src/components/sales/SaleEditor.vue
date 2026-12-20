@@ -28,7 +28,7 @@
             <el-button text @click="percent = 0">{{ t('sales.resetSaleDiscount') }}</el-button>
           </div>
         </el-popover>
-        <el-button v-if="!visible && selection != null" :icon="Clock" @click="showHistory">{{ t('sales.history.show') }}</el-button>
+        <el-button v-if="!visible && selection != null" @click="showHistory">{{ t('sales.history.show') }}</el-button>
       </div>
       <slot name="notice" />
       <div class="grid-scroll">
@@ -67,12 +67,8 @@
                 <slot name="quantity" :item="item" />
               </td>
               <td class="price">
-                <div class="price-input">
-                  <el-input-number v-model="item.price" data-line-field="price" :min="0" :precision="2" :controls="false"
-                    :disabled="lockedLine(item)" :aria-label="t('orders.price') + ' ' + item.product?.sku" />
-                  <button type="button" :disabled="disabled" :title="t('sales.history.open')" :aria-label="t('sales.history.open')"
-                    :class="{ current: visible && selection === i }" @click="showHistory"><el-icon><Clock /></el-icon></button>
-                </div>
+                <el-input-number v-model="item.price" data-line-field="price" :min="0" :precision="2" :controls="false"
+                  :disabled="lockedLine(item)" :aria-label="t('orders.price') + ' ' + item.product?.sku" />
                 <small v-if="!item.price" class="error">{{ t('sales.priceRequired') }}</small>
               </td>
               <td class="discount-price">
@@ -126,7 +122,7 @@
 import { computed, ref } from 'vue'
 import { useLocalStorage, useMediaQuery } from '@vueuse/core'
 import SaleComment from './SaleComment.vue'
-import { Clock, Delete, MoreFilled, Plus } from '@element-plus/icons-vue'
+import { Delete, MoreFilled, Plus } from '@element-plus/icons-vue'
 import type { CurrencyModel } from '@/models/currencyModel'
 import { useAuthStore } from '@/stores/authStore'
 import { useI18n } from '@/i18n'
