@@ -361,6 +361,7 @@ import DocumentChangeNotice from '@/components/common/DocumentChangeNotice.vue'
 import { useDocumentLineNavigation } from '@/composables/useDocumentLineNavigation'
 import { productStockColor } from '@/utils/productStockColor'
 import { checkSaleEdit } from '@/services/graphql/documentEditCheck'
+import { usePermissions } from '@/composables/usePermissions'
 import { useDocumentEditConflict } from '@/composables/useDocumentEditConflict'
 import { formatLocalDateTime, toLocalDateTimeInputValue } from '@/utils/dateTime.ts'
 import { resolveDefaultCurrencyId } from '@/utils/defaultCurrency.ts'
@@ -410,6 +411,7 @@ const historyPanelOpen = ref(false)
 const selectedHistoryItemIndex = ref<number | null>(null)
 const isSaving = ref(false)
 const reloadingDocument = ref(false)
+const { canReadOrders } = usePermissions()
 const conflict = useDocumentEditConflict(
   'sale',
   () => isOpen.value ? props.sale?.id : undefined,
@@ -794,7 +796,7 @@ async function reloadDocument() {
   const version = conflict.version()
   reloadingDocument.value = true
   try {
-    const [document, content] = await Promise.all([getSale(id), getSaleContent(id)])
+    const [document, content] = await Promise.all([getSale(id), getSaleContent(id, canReadOrders.value)])
     if (!isOpen.value || props.sale?.id !== id) return
     emit('reloaded', document.sale, content.contents)
     await nextTick()

@@ -28,9 +28,19 @@ describe('GraphQL operation contracts', () => {
   })
   it('maps sale contents and rejects missing documents rather than clearing their content silently', async () => {
     vi.mocked(graphqlClient.query).mockResolvedValueOnce({ data: { sales: { byId: { contents: [{ id: 1, count: 2, originalPrice: 10, discountedPrice: 9, totalSum: 18, comment: null, product, details: [] }] } } } } as never).mockResolvedValueOnce({ data: { sales: { byId: null } } } as never)
-    expect((await getSaleContent(sale.id)).contents[0]).toMatchObject({ product: { sku: 'ABC', producerName: 'ACME' }, originalPrice: 10, discountedPrice: 9 })
+    expect((await getSaleContent(sale.id, false)).contents[0]).toMatchObject({ product: { sku: 'ABC', producerName: 'ACME' }, originalPrice: 10, discountedPrice: 9 })
     expect(print(vi.mocked(graphqlClient.query).mock.calls[0]![0].query)).toContain('discountedPrice')
-    await expect(getSaleContent('missing')).rejects.toThrow('Sale not found')
+    expect(vi.mocked(graphqlClient.query).mock.calls[0]![0].variables).toEqual({ id: sale.id, includeOrder: false })
+    expect(print(vi.mocked(graphqlClient.query).mock.calls[0]![0].query)).toContain('orderFulfillment @include(if: $includeOrder)')
+    await expect(getSaleContent('missing', false)).rejects.toThrow('Sale not found')
+  })
+  it('keeps the order link for a reader with order access', async () => {
+    const orderFulfillment = { quantity: 2, order: { id: 'order-1' } }
+    const line = { id: 1, count: 2, product, details: [], orderFulfillment }
+    vi.mocked(graphqlClient.query).mockResolvedValueOnce({ data: { sales: { byId: { contents: [line] } } } } as never)
+    const result = await getSaleContent(sale.id, true)
+    expect(vi.mocked(graphqlClient.query).mock.calls[0]![0].variables).toEqual({ id: sale.id, includeOrder: true })
+    expect(result.contents[0]?.orderFulfillment).toEqual(orderFulfillment)
   })
   it('keeps optimistic concurrency rowVersion on sale update and delete', async () => {
     vi.mocked(graphqlClient.mutate).mockResolvedValue({ data: {} } as never)

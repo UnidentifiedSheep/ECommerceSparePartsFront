@@ -123,8 +123,8 @@ export async function getSaleByTransactionId(transactionId: string): Promise<Get
   const { data } = await operationRequest(graphqlClient.query({ query: SaleByTransactionDocument, variables: { transactionId }, fetchPolicy: 'no-cache' }))
   return { sale: mapSale(data.sales.byTransactionId) }
 }
-export async function getSaleContent(id: string): Promise<GetSaleContentResponse> {
-  const { data } = await operationRequest(graphqlClient.query({ query: SaleContentsDocument, variables: { id }, fetchPolicy: 'no-cache' }))
+export async function getSaleContent(id: string, includeOrder: boolean): Promise<GetSaleContentResponse> {
+  const { data } = await operationRequest(graphqlClient.query({ query: SaleContentsDocument, variables: { id, includeOrder }, fetchPolicy: 'no-cache' }))
   if (!data.sales.byId) throw new Error('Sale not found')
   return { contents: data.sales.byId.contents.map(mapSaleContent) }
 }

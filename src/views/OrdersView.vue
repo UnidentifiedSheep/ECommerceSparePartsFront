@@ -112,8 +112,7 @@ import { type OrderRow, type Order, progress } from '@/models/order'
 
 const route = useRoute()
 const { t, locale } = useI18n()
-const { hasPermission } = usePermissions()
-const allowed = computed(() => hasPermission('ORDERS_GET', 'ORDERS_GET_OWN'))
+const { hasPermission, canReadOrders: allowed } = usePermissions()
 const options = {
   statuses: ['PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'],
   fulfillmentStatuses: ['NONE', 'PARTIAL', 'FULL'],
