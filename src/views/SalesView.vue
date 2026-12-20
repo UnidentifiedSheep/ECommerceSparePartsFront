@@ -241,7 +241,7 @@ import { useI18n } from '@/i18n'
 
 const { locale, t } = useI18n()
 const route = useRoute()
-const { hasPermission } = usePermissions()
+const { hasPermission, canReadOrders } = usePermissions()
 const canGenerateDocuments = computed(() => hasPermission('DOCUMENTS_ME', 'DOCUMENTS_ALL'))
 const canCreateSales = computed(() => hasPermission('SALES_CREATE'))
 const canEditSales = computed(() => hasPermission('SALES_EDIT'))
@@ -355,7 +355,7 @@ async function refreshLiveSale(sale: SaleModel) {
   const version = ++contentRequestVersion
   contentDebounce.cancel()
   try {
-    const response = await getSaleContent(sale.id)
+    const response = await getSaleContent(sale.id, canReadOrders.value)
     if (selectedSale.value?.id !== sale.id || version !== contentRequestVersion) return
     selectedSale.value = sale
     saleContent.value = response.contents
@@ -496,7 +496,7 @@ async function removeSale(sale: SaleModel) {
   if (deletingSaleId.value) return
 
   try {
-    await ElMessageBox.confirm(t('sales.deleteConfirm'), t('sales.deleteTitle'), {
+    await ElMessageBox.confirm(t('sales.deleteConfirm') + ' ' + t('orders.removeSale'), t('sales.deleteTitle'), {
       confirmButtonText: t('common.actions.delete'),
       cancelButtonText: t('common.actions.cancel'),
       type: 'warning',
@@ -531,7 +531,7 @@ async function openEditSale(sale: SaleModel) {
 
   editingSaleId.value = sale.id
   try {
-    const resp = await getSaleContent(sale.id)
+    const resp = await getSaleContent(sale.id, canReadOrders.value)
     saleToEdit.value = sale
     saleContentToEdit.value = resp.contents
     editSaleDialogOpen.value = true
@@ -596,7 +596,7 @@ async function selectSale(sale?: SaleModel, immediate = false) {
   if (!immediate && !await contentDebounce.wait()) return
   if (requestVersion !== contentRequestVersion) return
   try {
-    const resp = await getSaleContent(sale.id)
+    const resp = await getSaleContent(sale.id, canReadOrders.value)
     if (requestVersion === contentRequestVersion) saleContent.value = resp.contents
   } catch (error) {
     if (requestVersion === contentRequestVersion) {

@@ -5,6 +5,7 @@ export interface NavigationEntry { path: string; label: string; icon: Component;
 export const navigationEntries: NavigationEntry[] = [
   { path: '/', label: 'nav.overview', icon: DataAnalysis, permissions: ['CHARTS_GET'] },
   { path: '/purchases', label: 'nav.purchases', icon: ShoppingCart, permissions: ['PURCHASE_GET'] },
+  { path: '/orders', label: 'orders.title', icon: Tickets, permissions: ['ORDERS_GET', 'ORDERS_GET_OWN'] },
   { path: '/sales', label: 'nav.sales', icon: Money, permissions: ['SALES_GET'] },
   { path: '/transactions', label: 'nav.transactions', icon: Money, permissions: ['BALANCES_TRANSACTION_GET_ME', 'BALANCES_TRANSACTION_GET_ALL'] },
   { path: '/products', label: 'nav.products', icon: Box, permissions: ['ARTICLES_GET_MAIN', 'ARTICLES_GET_FULL'] },

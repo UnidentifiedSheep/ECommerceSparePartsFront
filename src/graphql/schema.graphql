@@ -4,203 +4,137 @@ schema {
   subscription: Subscription
 }
 
-interface JobInfo { systemName: String! name: String! description: String! initStateSchema: ObjectSchema! }
-type SingleRunJobInfo implements JobInfo { systemName: String! name: String! description: String! initStateSchema: ObjectSchema! }
-type MultiStepJobInfo implements JobInfo { systemName: String! name: String! description: String! initStateSchema: ObjectSchema! steps: [JobStepInfo!]! }
-type JobStepInfo { key: String! maxAttempts: Int dependsOn: [String!]! info: JobInfo! }
-interface Job {
-  id: UUID!
-  isStep: Boolean!
-  multiStepJob: MultiStepJob
-  stepKey: String
-  dependsOn: [String!]!
-  inputInitialized: Boolean!
-  info: JobInfo
-  status: JobStatus!
-  attempts: Int!
-  maxAttempts: Int!
-  errorMessage: String
-  lockedAt: DateTime
-  createdAt: DateTime!
-  updatedAt: DateTime!
-  createdBy: User
-  state: JobState!
-}
-type SingleRunJob implements Job {
-  id: UUID!
-  isStep: Boolean!
-  multiStepJob: MultiStepJob
-  stepKey: String
-  dependsOn: [String!]!
-  inputInitialized: Boolean!
-  info: JobInfo
-  status: JobStatus!
-  attempts: Int!
-  maxAttempts: Int!
-  errorMessage: String
-  lockedAt: DateTime
-  createdAt: DateTime!
-  updatedAt: DateTime!
-  createdBy: User
-  state: JobState!
-}
-type MultiStepJob implements Job {
-  id: UUID!
-  isStep: Boolean!
-  multiStepJob: MultiStepJob
-  stepKey: String
-  dependsOn: [String!]!
-  inputInitialized: Boolean!
-  info: JobInfo
-  status: JobStatus!
-  attempts: Int!
-  maxAttempts: Int!
-  errorMessage: String
-  lockedAt: DateTime
-  createdAt: DateTime!
-  updatedAt: DateTime!
-  createdBy: User
-  state: JobState!
-  steps: [Job!]!
-  stepsSummary: JobStepsSummary!
-}
-type JobStepsSummary { total: Int! blocked: Int! pending: Int! running: Int! succeeded: Int! failed: Int! cancelled: Int! }
-enum JobKind { SINGLE_RUN MULTI_STEP }
-type JobState { state: String! inputInitialized: Boolean! output: String }
-type JobSchedule {
-  id: UUID!
-  name: String!
-  description: String
-  jobInfo: JobInfo
-  inputState: String!
-  maxAttempts: Int!
-  cron: String!
-  localizedCron: String!
-  lastQueuedAt: DateTime
-  nextRunAt: DateTime
-  enabled: Boolean!
-}
-type JobQueries { available: [JobInfo!]! byId(id: UUID!): Job byIds(ids: [UUID!]!): [Job!]! search(input: SearchJobsInput!): [Job!]! }
-type JobScheduleQueries { byId(id: UUID!): JobSchedule byIds(ids: [UUID!]!): [JobSchedule!]! search(input: SearchJobSchedulesInput!): [JobSchedule!]! }
-type JobMutations { create(input: CreateJobInput!): Job! cancel(id: UUID!): Boolean! }
-type JobScheduleMutations { create(input: CreateJobScheduleInput!): JobSchedule! update(input: UpdateJobScheduleInput!): JobSchedule! remove(id: UUID!): Boolean! }
-type JobUpdated { job: Job! }
-input SearchJobsInput { systemNames: [String!]! statuses: [JobStatus!]! kinds: [JobKind!] includeSteps: Boolean pagination: PaginationInput! sortBy: [JobSortBy!] }
-input SearchJobSchedulesInput { jobSystemNames: [String!]! nextRunFrom: DateTime nextRunTo: DateTime pagination: PaginationInput! sortBy: [JobScheduleSortBy!] }
-input JobSortBy { field: JobSortField! isDescending: Boolean! argument: String }
-enum JobSortField { ID CREATED_AT UPDATED_AT STATUS }
-input JobScheduleSortBy { field: JobScheduleSortField! isDescending: Boolean! argument: String }
-enum JobScheduleSortField { ID NAME JOB_SYSTEM_NAME NEXT_RUN_AT LAST_QUEUED_AT ENABLED }
-input CreateJobInput { systemName: String! inputState: String! maxAttempts: Int! }
-input CreateJobScheduleInput { name: String! description: String jobSystemName: String! inputState: String! maxAttempts: Int! cron: String! enabled: Boolean! }
-input UpdateJobScheduleInput { scheduleId: UUID! name: GqlPatchFieldOfStringInput description: GqlPatchFieldOfStringInput inputState: GqlPatchFieldOfStringInput maxAttempts: GqlPatchFieldOfInt32Input cron: GqlPatchFieldOfStringInput enabled: GqlPatchFieldOfBooleanInput }
-
-scalar LocalDate
-scalar LocalTime
-enum DayOfWeek { SUNDAY MONDAY TUESDAY WEDNESDAY THURSDAY FRIDAY SATURDAY }
-type DeliverySchedule { supplier: Supplier! storageCode: String! storage: Storage! days: [DayOfWeek!]! arrivalTime: LocalTime! exceptions: [LocalDate!]! }
-type DeliveryScheduleQueries { byKey(supplier: Supplier!, storageCode: String!): DeliverySchedule search(input: SearchDeliverySchedulesInput!): [DeliverySchedule!]! }
-type DeliveryScheduleMutations {
-  create(input: CreateDeliveryScheduleInput!): DeliverySchedule!
-  update(input: UpdateDeliveryScheduleInput!): DeliverySchedule!
-  delete(supplier: Supplier!, storageCode: String!): Boolean!
-  addException(input: DeliveryScheduleExceptionInput!): DeliverySchedule!
-  removeException(input: DeliveryScheduleExceptionInput!): DeliverySchedule!
-}
-input SearchDeliverySchedulesInput { suppliers: [Supplier!]! storageCode: String pagination: PaginationInput! }
-input CreateDeliveryScheduleInput { supplier: Supplier! storageCode: String! days: [DayOfWeek!]! arrivalTime: LocalTime! }
-input UpdateDeliveryScheduleInput { supplier: Supplier! storageCode: String! days: [DayOfWeek!]! arrivalTime: LocalTime! }
-input DeliveryScheduleExceptionInput { supplier: Supplier! storageCode: String! date: LocalDate! }
-
-input AddPermissionToRoleInput {
-  roleName: String!
-  permissionName: String!
+type Query {
+  analytics: AnalyticsQueries!
+  catalogue: CatalogueQueries!
+  catalogueCandidates: CatalogueCandidateQueries!
+  characteristics: CharacteristicQueries!
+  currencies: CurrencyQueries!
+  deliverySchedules: DeliveryScheduleQueries!
+  documents: DocumentQueries!
+  jobs: JobQueries!
+  jobSchedules: JobScheduleQueries!
+  markupGroups: MarkupGroupQueries!
+  notifications: NotificationQueries!
+  options: OptionQueries!
+  orders: OrderQueries!
+  organizations: OrganizationQueries!
+  priceAppliers: PriceApplierQueries!
+  producers: ProducerQueries!
+  productGroups: ProductGroupQueries!
+  products: ProductQueries!
+  purchases: PurchaseQueries!
+  roles: RoleQueries!
+  sales: SaleQueries!
+  storageContents: StorageContentQueries!
+  storages: StorageQueries!
+  transactions: TransactionQueries!
+  uploads: UploadQueries!
+  users: UserQueries!
 }
 
-input AddStorageContentInput {
-  storageCode: String!
-  items: [NewStorageContentInput!]!
+type Mutation {
+  analytics: AnalyticsMutations!
+  catalogueCandidates: CatalogueCandidateMutations!
+  characteristics: CharacteristicMutations!
+  currencies: CurrencyMutations!
+  deliverySchedules: DeliveryScheduleMutations!
+  documents: DocumentMutations!
+  jobs: JobMutations!
+  jobSchedules: JobScheduleMutations!
+  markupGroups: MarkupGroupMutations!
+  notifications: NotificationMutations!
+  orders: OrderMutations!
+  organizations: OrganizationMutations!
+  priceAppliers: PriceApplierMutations!
+  producers: ProducerMutations!
+  productEans: ProductEanMutation!
+  productGroups: ProductGroupMutations!
+  products: ProductMutations!
+  purchases: PurchaseMutations!
+  roles: RoleMutations!
+  sales: SaleMutations!
+  storageContents: StorageContentMutations!
+  storages: StorageMutations!
+  transactions: TransactionMutations!
+  uploads: UploadMutations!
+  users: UserMutations!
 }
 
-input AddUserEmailInput {
-  userId: UUID!
-  email: String!
-  type: EmailType!
+type Subscription {
+  onJobUpdated: JobUpdated! @authorize(policy: "GraphQL.Permission.All")
+  onNotificationCreated: NotificationCreated!
+    @authorize(policy: "GraphQL.Permission.All")
+  onPurchaseCreated: PurchaseCreated!
+    @authorize(policy: "GraphQL.Permission.All")
+  onPurchaseDeleted: PurchaseDeleted!
+    @authorize(policy: "GraphQL.Permission.All")
+  onPurchaseUpdated: PurchaseUpdated!
+    @authorize(policy: "GraphQL.Permission.All")
+  onSaleCreated: SaleCreated! @authorize(policy: "GraphQL.Permission.All")
+  onSaleDeleted: SaleDeleted! @authorize(policy: "GraphQL.Permission.All")
+  onSaleUpdated: SaleUpdated! @authorize(policy: "GraphQL.Permission.All")
 }
 
 type Analysis {
-  systemName: String!
-  name: String!
-  description: String!
-  lrtSystemName: String!
-  itemsChartSystemName: String!
-  schemaVersion: Int!
-  parametersSchema: ObjectSchema!
-  summarySchema: ObjectSchema!
-  segmentsSchema: ObjectSchema!
   dataSchema: ObjectSchema!
+  description: String!
+  itemsChartSystemName: String!
+  lrtSystemName: String!
+  name: String!
+  parametersSchema: ObjectSchema!
+  schemaVersion: Int!
+  segmentsSchema: ObjectSchema!
+  summarySchema: ObjectSchema!
+  systemName: String!
 }
 
 type AnalyticsMutations {
-  setRunPinned(runId: UUID!, isPinned: Boolean!): AnalyticsRun! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
+  setRunPinned(isPinned: Boolean!, runId: UUID!): AnalyticsRun!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
 }
 
 type AnalyticsQueries {
-  charts: [Chart!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  chart(systemName: String!): Chart @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  runs(input: GetAnalyticsRunsInput!): [AnalyticsRun!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  run(id: UUID!): AnalyticsRun @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  analyses: [Analysis!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  analysis(systemName: String!): Analysis @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
+  analyses: [Analysis!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  analysis(systemName: String!): Analysis
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  chart(systemName: String!): Chart
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  charts: [Chart!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  run(id: UUID!): AnalyticsRun
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  runs(input: GetAnalyticsRunsInput!): [AnalyticsRun!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
 }
 
 type AnalyticsRun {
-  id: UUID!
   analysisType: String!
-  schemaVersion: Int!
-  parameters: Any!
-  summary: Any
-  itemsCount: Int!
-  periodStart: DateTime
-  periodEnd: DateTime
-  jobId: UUID
+  completedAt: DateTime
+  createdAt: DateTime!
   createdBy: UUID
+  id: UUID!
   isPinned: Boolean!
-  createdAt: DateTime!
-}
-
-input AnalyticsRunCursorValueInput {
-  id: UUID!
-  createdAt: DateTime!
-}
-
-"The `Any` scalar type represents any valid GraphQL value."
-scalar Any @specifiedBy(url: "https://scalars.graphql.org/chillicream/any.html")
-
-"Defines when a policy shall be executed."
-enum ApplyPolicy {
-  "After the resolver was executed."
-  AFTER_RESOLVER
-  "Before the resolver was executed."
-  BEFORE_RESOLVER
-  "The policy is applied in the validation step before the execution."
-  VALIDATION
-}
-
-enum CandidateMappingStatus {
-  UNMAPPED
-  MAPPED
-  ALL
-}
-
-input CandidateToCatalogueInput {
-  id: UUID!
-  selectedName: String
+  itemsCount: Int!
+  jobId: UUID
+  parameters: Any!
+  periodEnd: DateTime
+  periodStart: DateTime
+  schemaVersion: Int!
+  summary: Any
 }
 
 type CatalogueCandidate {
   crosses: CatalogueCandidateCrosses! @cost(weight: "10")
-  id: UUID! @shareable
+  id: UUID!
   producer: Producer! @cost(weight: "10")
   product: Product @cost(weight: "10")
   sku: String! @cost(weight: "10")
@@ -213,75 +147,84 @@ type CatalogueCandidateCrosses {
 }
 
 type CatalogueCandidateMutations {
-  candidateToCatalogue(input: CandidateToCatalogueInput!): Product! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  mapCrosses(input: MaxCandidateCrossesInput!): [CatalogueCandidate!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
+  candidateToCatalogue(input: CandidateToCatalogueInput!): Product!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  mapCrosses(input: MaxCandidateCrossesInput!): [CatalogueCandidate!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
 }
 
 type CatalogueCandidateQueries {
-  byId(id: UUID!): CatalogueCandidate @authorize(policy: "GraphQL.Permission.All") @lookup @cost(weight: "10")
-  byProductId(productId: Int!): CatalogueCandidate @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
+  byId(id: UUID!): CatalogueCandidate
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  byProductId(productId: Int!): CatalogueCandidate
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
 }
 
 type CatalogueQueries {
   characteristics(filter: CatalogueProductFilterInput!): [CharacteristicFacet!]!
-  characteristicValues(characteristicId: Int!, filter: CatalogueProductFilterInput!): CharacteristicValues!
-  search(input: CatalogueSearchInput!): CatalogueSearchResult! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
-input CatalogueProductFilterInput {
-  query: String
-  skuModes: [SearchMatchType!]
-  nameModes: [SearchMatchType!]
-  producerIds: [Int!]
-  productGroupIds: [Int!]
-  productCriteria: ProductSearchCriteriaInput
-}
-
-input CatalogueSearchInput {
-  query: String
-  targets: [SearchTarget!]!
-  skuModes: [SearchMatchType!]
-  nameModes: [SearchMatchType!]
-  producerIds: [Int!]
-  productGroupIds: [Int!]
-  candidateMappingStatus: CandidateMappingStatus
-  pagination: PaginationInput!
-  productSortBy: [SearchProductSortBy!]
-  catalogueCandidateSortBy: [SearchCatalogueCandidateSortBy!]
-  productCriteria: ProductSearchCriteriaInput
-  includeHighlights: Boolean
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  characteristicValues(
+    characteristicId: Int!
+    filter: CatalogueProductFilterInput!
+  ): CharacteristicValues!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  search(input: CatalogueSearchInput!): CatalogueSearchResult!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
 }
 
 type CatalogueSearchResult {
-  products: SearchCatalogueSectionOfProduct!
   catalogues: SearchCatalogueSectionOfCatalogueCandidate!
-}
-
-input ChangeOrderStatusInput {
-  orderId: UUID!
-  rowVersion: UnsignedInt!
+  products: SearchCatalogueSectionOfProduct!
 }
 
 type Characteristic {
-  id: Int! @shareable
+  id: Int!
   name: String!
   normalizedName: String!
 }
 
 type CharacteristicFacet {
   characteristic: Characteristic!
-  productCount: Long!
   numeric: CharacteristicNumericRange
+  productCount: Long!
+}
+
+type CharacteristicMutations {
+  delete(id: Int!): Boolean!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  upsert(input: UpsertCharacteristicInput!): Characteristic!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
 }
 
 type CharacteristicNumericRange {
-  min: Decimal!
   max: Decimal!
+  min: Decimal!
+}
+
+type CharacteristicQueries {
+  byId(id: Int!): Characteristic
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  byIds(ids: [Int!]!): [Characteristic!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  search(input: SearchCharacteristicsInput!): [Characteristic!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
 }
 
 type CharacteristicValue {
-  value: String!
   productCount: Long!
+  value: String!
 }
 
 type CharacteristicValues {
@@ -290,66 +233,1639 @@ type CharacteristicValues {
   values: [CharacteristicValue!]!
 }
 
-type CharacteristicMutations {
-  upsert(input: UpsertCharacteristicInput!): Characteristic! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  delete(id: Int!): Boolean! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
-type CharacteristicQueries {
-  byId(id: Int!): Characteristic @authorize(policy: "GraphQL.Permission.All") @lookup @cost(weight: "10")
-  byIds(ids: [Int!]!): [Characteristic!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  search(input: SearchCharacteristicsInput!): [Characteristic!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
 type Chart {
-  data(queryInput: Any!): ChartData! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  systemName: String!
-  name: String!
-  description: String!
-  queryInputSchema: ObjectSchema!
+  data(queryInput: Any!): ChartData!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
   dataPointSchema: ObjectSchema!
+  description: String!
+  name: String!
+  queryInputSchema: ObjectSchema!
+  systemName: String!
 }
 
 type ChartData {
   dataPoints: [Any!]!
-  points: [ChartDataPoint!]!
   nextCursor: String
+  points: [ChartDataPoint!]!
 }
 
 type ChartDataPoint {
-  value: Any!
   references: [ChartDataPointReference!]!
+  value: Any!
 }
 
 type ChartDataPointReference {
-  field: String!
   entity: String!
+  field: String!
   target: ChartReferenceTarget!
 }
 
-union ChartReferenceTarget = Product | Organization | User
+type CsvColumnSchema {
+  description: String
+  descriptionKey: String
+  label: String
+  labelKey: String
+  names: [String!]!
+  propertyName: String!
+  required: Boolean!
+  type: SchemaValueType!
+}
 
-input CreateCurrencyInput {
-  shortName: String!
-  name: String!
-  currencySign: String!
+type CsvSchema {
+  columns: [CsvColumnSchema!]!
+}
+
+type Currency {
   code: String!
+  history(pagination: PaginationInput!): [CurrencyRateHistory!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  id: Int!
+  name: String!
+  shortName: String!
+  sign: String!
 }
 
-input CreateGenerationRequestInput {
-  documentSystemName: String!
-  documentRequest: String!
+type CurrencyMutations {
+  create(input: CreateCurrencyInput!): Currency!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  updateRates: Boolean!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
 }
 
-input CreateOrganizationInput {
-  ownerId: UUID!
+type CurrencyQueries {
+  base: Currency!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  byId(id: Int!): Currency @cost(weight: "10")
+  list: [Currency!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type CurrencyRateHistory {
+  createdAt: DateTime!
+  fromCurrency: Currency! @cost(weight: "10")
+  id: Int!
+  rate: Decimal!
+  toCurrency: Currency! @cost(weight: "10")
+}
+
+type CurrencyRefDiff {
+  new: Currency @cost(weight: "10")
+  prev: Currency @cost(weight: "10")
+}
+
+type DecimalDiff {
+  new: Decimal
+  prev: Decimal
+}
+
+type DeliverySchedule {
+  arrivalTime: LocalTime! @cost(weight: "10")
+  days: [DayOfWeek!]! @cost(weight: "10")
+  exceptions: [LocalDate!]! @cost(weight: "10")
+  storage: Storage!
+  storageCode: String!
+  supplier: Supplier!
+}
+
+type DeliveryScheduleMutations {
+  addException(input: DeliveryScheduleExceptionInput!): DeliverySchedule!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  create(input: CreateDeliveryScheduleInput!): DeliverySchedule!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  delete(storageCode: String!, supplier: Supplier!): Boolean!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  removeException(input: DeliveryScheduleExceptionInput!): DeliverySchedule!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  update(input: UpdateDeliveryScheduleInput!): DeliverySchedule!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type DeliveryScheduleQueries {
+  byKey(storageCode: String!, supplier: Supplier!): DeliverySchedule
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  search(input: SearchDeliverySchedulesInput!): [DeliverySchedule!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type DocumentDefinition {
+  description: String!
+  documentGroup: String!
+  name: String!
+  requestSchema: ObjectSchema!
+  supportedDocumentTypes: [DocumentType!]!
+  systemName: String!
+  templateSchema: ObjectSchema!
+}
+
+type DocumentGenerationRequest {
+  createdAt: DateTime! @cost(weight: "10")
+  documentSystemName: String! @cost(weight: "10")
+  expiresAt: DateTime @cost(weight: "10")
+  fileLink: DocumentLink @cost(weight: "10")
+  generatedAt: DateTime @cost(weight: "10")
+  job: Job @cost(weight: "10")
+  requesterId: UUID @cost(weight: "10")
+  requestId: UUID!
+  status: JobStatus! @cost(weight: "10")
+}
+
+type DocumentLink {
+  expiresAtUtc: DateTime!
+  url: String!
+}
+
+type DocumentMutations {
+  createGenerationRequest(input: CreateGenerationRequestInput!): DocumentGenerationRequest!
+    @authorize(policy: "GraphQL.Permission.Any")
+    @cost(weight: "10")
+}
+
+type DocumentQueries {
+  available: [DocumentDefinition!]!
+    @authorize(policy: "GraphQL.Permission.Any")
+    @cost(weight: "10")
+  byId(requestId: UUID!): DocumentGenerationRequest
+    @authorize(policy: "GraphQL.Permission.Any")
+    @cost(weight: "10")
+  byIds(requestIds: [UUID!]!): [DocumentGenerationRequest!]!
+    @authorize(policy: "GraphQL.Permission.Any")
+    @cost(weight: "10")
+  search(input: SearchDocumentsInput!): [DocumentGenerationRequest!]!
+    @authorize(policy: "GraphQL.Permission.Any")
+    @cost(weight: "10")
+}
+
+type EmailOptions {
+  maxEmailCount: Int!
+  minEmailCount: Int!
+}
+
+type FieldSchema {
+  accepts: [String!]!
+  control: InputControlType
+  dependency: SchemaDependency
+  description: String
+  descriptionKey: String
+  label: String
+  labelKey: String
+  name: String!
+  nestedSchema: ObjectSchema
+  required: Boolean!
+  type: SchemaValueType!
+}
+
+type Highlight {
+  field: String!
+  fragments: [String!]!
+}
+
+type Highlights {
+  items: [Highlight!]!
+}
+
+type HistoryChangeSet {
+  actor: User
+  entries: [HistoryEntry!]!
+  id: UUID!
+  occurredAt: DateTime!
+}
+
+type HistoryEntry {
+  entityKey: String!
+  entityType: String!
+  fields: HistoryFields!
+  id: UUID!
+  operation: HistoryOperation!
+  reasons: [HistoryReason!]!
+}
+
+type HistoryReason {
+  key: String!
+  text: String!
+}
+
+type IntDiff {
+  new: Int
+  prev: Int
+}
+
+type JobMutations {
+  cancel(id: UUID!): Boolean!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  create(input: CreateJobInput!): Job!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type JobQueries {
+  available: [JobInfo!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  byId(id: UUID!): Job
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  byIds(ids: [UUID!]!): [Job!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  search(input: SearchJobsInput!): [Job!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type JobSchedule {
+  cron: String! @cost(weight: "10")
+  description: String @cost(weight: "10")
+  enabled: Boolean! @cost(weight: "10")
+  id: UUID!
+  inputState: String! @cost(weight: "10")
+  jobInfo: JobInfo @cost(weight: "10")
+  lastQueuedAt: DateTime @cost(weight: "10")
+  localizedCron: String! @cost(weight: "10")
+  maxAttempts: Int! @cost(weight: "10")
+  name: String! @cost(weight: "10")
+  nextRunAt: DateTime @cost(weight: "10")
+}
+
+type JobScheduleMutations {
+  create(input: CreateJobScheduleInput!): JobSchedule!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  remove(id: UUID!): Boolean!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  update(input: UpdateJobScheduleInput!): JobSchedule!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type JobScheduleQueries {
+  byId(id: UUID!): JobSchedule
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  byIds(ids: [UUID!]!): [JobSchedule!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  search(input: SearchJobSchedulesInput!): [JobSchedule!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type JobState {
+  inputInitialized: Boolean!
+  output: String
+  state: String!
+}
+
+type JobStepInfo {
+  dependsOn: [String!]!
+  info: JobInfo! @cost(weight: "10")
+  key: String!
+  maxAttempts: Int
+}
+
+type JobStepsSummary {
+  blocked: Int!
+  cancelled: Int!
+  failed: Int!
+  pending: Int!
+  running: Int!
+  succeeded: Int!
+  total: Int!
+}
+
+type JobUpdated {
+  job: Job!
+}
+
+type MarkupGroup {
+  currency: Currency! @cost(weight: "10")
+  id: Int!
+  name: String @cost(weight: "10")
+  ranges(pagination: PaginationInput!): [MarkupRange!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  sourceMessageId: UUID @cost(weight: "10")
+}
+
+type MarkupGroupMutations {
+  delete(id: Int!): Boolean!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  upsert(input: UpsertMarkupGroupInput!): MarkupGroup!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type MarkupGroupQueries {
+  byId(id: Int!): MarkupGroup
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  search(input: SearchMarkupGroupsInput!): [MarkupGroup!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type MarkupRange {
+  id: Int!
+  markup: Decimal!
+  rangeEnd: Decimal!
+  rangeStart: Decimal!
+}
+
+type MultiStepJob implements Job {
+  attempts: Int! @cost(weight: "10")
+  createdAt: DateTime! @cost(weight: "10")
+  createdBy: User @cost(weight: "10")
+  dependsOn: [String!]! @cost(weight: "10")
+  errorMessage: String @cost(weight: "10")
+  id: UUID!
+  info: JobInfo @cost(weight: "10")
+  inputInitialized: Boolean! @cost(weight: "10")
+  isStep: Boolean! @cost(weight: "10")
+  lockedAt: DateTime @cost(weight: "10")
+  maxAttempts: Int! @cost(weight: "10")
+  multiStepJob: MultiStepJob @cost(weight: "10")
+  state: JobState!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  status: JobStatus! @cost(weight: "10")
+  stepKey: String @cost(weight: "10")
+  steps: [Job!]! @cost(weight: "10")
+  stepsSummary: JobStepsSummary! @cost(weight: "10")
+  updatedAt: DateTime! @cost(weight: "10")
+}
+
+type MultiStepJobInfo implements JobInfo {
+  description: String!
+  initStateSchema: ObjectSchema!
+  name: String!
+  steps: [JobStepInfo!]!
+  systemName: String!
+}
+
+type Notification {
+  createdAt: DateTime!
+  id: Int!
+  seenAt: DateTime
+  text: String!
+  userId: UUID!
+}
+
+type NotificationCreated {
+  notification: Notification!
+}
+
+type NotificationMutations {
+  see(ids: [Int!]!): Boolean!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  send(input: SendNotificationInput!): Boolean!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  upsertPreferences(input: UpsertNotificationPreferencesInput!): Boolean!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type NotificationPreference {
+  channelName: String!
+  enabled: Boolean!
+  localizableChannelName: String!
+  userId: UUID!
+}
+
+type NotificationQueries {
+  byId(id: Int!): Notification
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  list(input: ListNotificationsInput!): [Notification!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  myPreferences: [NotificationPreference!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type ObjectSchema {
+  csvSchema: CsvSchema
+  fields: [FieldSchema!]!
+  version: Int!
+}
+
+type OptionQueries {
+  emails: EmailOptions!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type Order {
+  confirmedAt: DateTime @cost(weight: "10")
+  confirmedBy: User @cost(weight: "10")
+  createdAt: DateTime! @cost(weight: "10")
+  currency: Currency! @cost(weight: "10")
+  fulfillmentStatus: OrderFulfillmentStatus! @cost(weight: "10")
+  history(pagination: PaginationInput!): [HistoryChangeSet!]!
+    @cost(weight: "10")
+  id: UUID!
+  items: [OrderItem!]! @cost(weight: "10")
+  organization: Organization! @cost(weight: "10")
+  rowVersion: UnsignedInt! @cost(weight: "10")
+  source: OrderSource! @cost(weight: "10")
+  status: OrderStatus! @cost(weight: "10")
+  storage: Storage @cost(weight: "10")
+  updatedAt: DateTime! @cost(weight: "10")
+  user: User @cost(weight: "10")
+}
+
+type OrderFulfillment {
+  maxQuantity: Int!
+  order: Order!
+  quantity: Int!
+  saleContent: SaleContent! @cost(weight: "10")
+}
+
+type OrderFulfillmentHistory {
+  quantity: IntDiff
+  saleContentId: Int!
+  saleContentIdRef: SaleContent @cost(weight: "10")
+}
+
+type OrderFulfillmentStatusDiff {
+  new: OrderFulfillmentStatus
+  prev: OrderFulfillmentStatus
+}
+
+type OrderHistory {
+  confirmedByUserId: UuidDiff
+  confirmedByUserIdRef: UserRefDiff @cost(weight: "10")
+  currencyId: IntDiff
+  currencyIdRef: CurrencyRefDiff @cost(weight: "10")
+  fulfillmentStatus: OrderFulfillmentStatusDiff
+  status: OrderStatusDiff
+  storageCode: StringDiff
+  storageCodeRef: StorageRefDiff @cost(weight: "10")
+  userId: UuidDiff
+  userIdRef: UserRefDiff @cost(weight: "10")
+}
+
+type OrderItem {
+  count: Int!
+  discountedPrice: Decimal
+  effectivePrice: Decimal
+  fulfillments: [OrderFulfillment!]! @cost(weight: "10")
+  id: Int!
+  issuedQuantity: Int!
+  order: Order!
+  priceOrigin: PriceOrigin!
+  product: Product!
+  remainingQuantity: Int!
+  totalPrice: Decimal
+  unitPrice: Decimal
+}
+
+type OrderItemHistory {
+  count: IntDiff
+  discountedPrice: DecimalDiff
+  priceOrigin: PriceOriginDiff
+  product: IntDiff
+  productId: Int!
+  productIdRef: Product @cost(weight: "10")
+  productRef: ProductRefDiff @cost(weight: "10")
+  unitPrice: DecimalDiff
+}
+
+type OrderMutations {
+  cancel(input: ChangeOrderStatusInput!): Order!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  confirm(input: ChangeOrderStatusInput!): Order!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  issue(input: IssueOrdersInput!): Sale!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  upsert(input: UpsertOrderInput!): Order!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type OrderQueries {
+  byId(id: UUID!): Order
+    @authorize(policy: "GraphQL.Permission.Any")
+    @cost(weight: "10")
+  byIds(ids: [UUID!]!): [Order!]!
+    @authorize(policy: "GraphQL.Permission.Any")
+    @cost(weight: "10")
+  list(input: GetOrdersInput!): [Order!]!
+    @authorize(policy: "GraphQL.Permission.Any")
+    @cost(weight: "10")
+  openItems(input: GetOpenOrderItemsInput!): [OrderItem!]!
+    @authorize(policy: "GraphQL.Permission.Any")
+    @cost(weight: "10")
+}
+
+type OrderStatusDiff {
+  new: OrderStatus
+  prev: OrderStatus
+}
+
+type Organization {
+  approximateBalanceInBaseCurrency: Decimal @cost(weight: "10")
+  finances: OrganizationFinances!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  id: UUID!
+  isHidden: Boolean! @cost(weight: "10")
+  members(input: OrganizationMembersInput!): [OrganizationMember!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  name: String! @cost(weight: "10")
+  owner: User! @cost(weight: "10")
+  systemName: String! @cost(weight: "10")
+  transactions(input: OrganizationTransactionsInput!): [Transaction!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  type: OrganizationType! @cost(weight: "10")
+}
+
+type OrganizationBalance {
+  balance: Decimal!
+  currency: Currency! @cost(weight: "10")
+}
+
+type OrganizationFinances {
+  balances: [OrganizationBalance!]!
+  financialProfile: OrganizationFinancialProfile
+}
+
+type OrganizationFinancialProfile {
+  minimalAllowedBalance: Decimal!
+  netPositionInBaseCurrency: Decimal!
+}
+
+type OrganizationMember {
+  organization: Organization!
+  role: OrganizationRole!
+  user: User!
+}
+
+type OrganizationMutations {
+  addMember(input: OrganizationMemberRoleInput!): Organization!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  changeMemberRole(input: OrganizationMemberRoleInput!): Organization!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  create(input: CreateOrganizationInput!): Organization!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  removeMember(input: OrganizationMemberInput!): Organization!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  update(input: UpdateOrganizationInput!): Organization!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  updateFinancialProfile(input: UpdateOrganizationFinancialProfileInput!): Organization!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type OrganizationQueries {
+  byId(id: UUID!): Organization
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  bySystemName(systemName: String!): Organization!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  isSystemNameAvailable(systemName: String!): Boolean!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  list(input: GetOrganizationsInput!): [Organization!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type Permission {
+  description: String! @cost(weight: "10")
+  name: String! @cost(weight: "10")
+  systemName: String!
+}
+
+type PriceApplier {
+  dslLogic: String
+  isDynamic: Boolean!
+  name: String!
+  states: [PriceApplierState!]!
+  systemName: String!
+}
+
+type PriceApplierMutations {
+  delete(systemName: String!): Boolean!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  upsert(input: UpsertPriceApplierInput!): PriceApplier!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type PriceApplierQueries {
+  bySystemName(systemName: String!): PriceApplier!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  list(usage: PriceOfferSourceType!): [PriceApplier!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type PriceApplierState {
+  enabled: Boolean!
+  order: Int!
+  priceApplierSystemName: String!
+  usage: PriceOfferSourceType!
+}
+
+type PriceOffer {
+  availableQuantity: Int!
+  currency: Currency! @cost(weight: "10")
+  daysToRefund: Int!
+  deliveryDate: DateTime
+  deliveryProbability: Int!
+  expiresAt: DateTime!
+  guaranteedDeliveryDate: DateTime
+  id: UUID!
+  minimumPurchaseQuantity: Int!
+  offerForStorage: Storage!
+  orderTill: DateTime
+  product: Product!
+  purchasePrice: Decimal!
+  quantityCoefficient: Int!
+  source: PriceOfferSource!
+}
+
+type PriceOfferHistory {
+  nextCursor: DateTime
+  points: [PriceOfferHistoryPoint!]!
+}
+
+type PriceOfferHistoryPoint {
+  periodStart: DateTime!
+  sources: [PriceOfferHistorySource!]!
+}
+
+type PriceOfferHistorySource {
+  avgPrice: Decimal!
+  maxPrice: Decimal!
+  minPrice: Decimal!
+  offersCount: Int!
+  source: PriceOfferSource!
+}
+
+type PriceOption {
+  currency: Currency! @cost(weight: "10")
+  deliveryDays: Int!
+  deliveryProbability: Int!
+  forStorage: Storage!
+  guaranteedDeliveryDays: Int!
+  markup: Decimal!
+  offer: PriceOffer!
+  score: Decimal!
+  sellPrice: Decimal!
+}
+
+type PriceOriginDiff {
+  new: PriceOrigin
+  prev: PriceOrigin
+}
+
+type PriceRecommendation {
+  currency: Currency! @cost(weight: "10")
+  items: [PriceRecommendationItem!]!
+  missingQuantity: Int!
+  quantity: Int!
+  totalPrice: Decimal
+  unitPrice: Decimal
+}
+
+type PriceRecommendationItem {
+  option: PriceOption! @authorize(policy: "GraphQL.Permission.All")
+  quantity: Int!
+  unitPrice: Decimal!
+}
+
+type Producer {
+  aliases: [String!]! @cost(weight: "10")
+  description: String @cost(weight: "10")
+  id: Int!
+  name: String! @cost(weight: "10")
+  supplierMappings: [ProducerSupplierMapping!]! @cost(weight: "10")
+}
+
+type ProducerMutations {
+  addAlias(input: ProducerAliasInput!): Producer!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  create(input: CreateProducerInput!): Producer!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  createSupplierMapping(input: CreateProducerSupplierMappingInput!): ProducerSupplierMapping!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  delete(id: Int!): Boolean!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  deleteAlias(input: ProducerAliasInput!): Producer!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  deleteSupplierMapping(id: Int!): Boolean!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  edit(input: PatchProducerInput!, producerId: Int!): Producer!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type ProducerQueries {
+  byId(id: Int!): Producer @cost(weight: "10")
+  byIds(ids: [Int!]!): [Producer!]! @cost(weight: "10")
+  list(input: GetProducersInput!): [Producer!]! @cost(weight: "10")
+  search(input: ProducerSearchInput!): [Producer!]! @cost(weight: "10")
+}
+
+type ProducerSupplierMapping {
+  id: Int!
+  producer: Producer!
+  supplier: Supplier!
+  supplierProducerName: String!
+}
+
+type Product {
+  alsoBought: [Product!]! @cost(weight: "10")
+  availableStock(input: ProductAvailableStocksInput!): Int! @cost(weight: "10")
+  characteristics: [ProductCharacteristic!]! @cost(weight: "10")
+  contents: [ProductLink!]! @cost(weight: "10")
+  crosses(input: ProductCrossesInput!): [Product!]! @cost(weight: "10")
+  description: String @cost(weight: "10")
+  donors: [ProductDonorLink!]! @cost(weight: "10")
+  eans: [String!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  group: ProductGroup @cost(weight: "10")
+  id: Int!
+  images: [String!]! @cost(weight: "10")
+  indicator: String @cost(weight: "10")
+  name: String! @cost(weight: "10")
+  offers(input: ProductOffersInput!): [PriceOption!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  pair: Product @cost(weight: "10")
+  parents: [ProductLink!]! @cost(weight: "10")
+  priceOfferHistory(input: PriceOfferHistoryInput!): PriceOfferHistory!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  producer: Producer! @cost(weight: "10")
+  recommendedPrice(input: RecommendedPriceInput!): PriceRecommendation!
+    @authorize(policy: "GraphQL.Permission.Any")
+    @cost(weight: "10")
+  rowVersion: UnsignedInt! @cost(weight: "10")
+  saleHistory(input: ProductSaleHistoryInput!): [ProductSaleHistory!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  size: ProductSize @cost(weight: "10")
+  sku: String! @cost(weight: "10")
+  stock: Long! @cost(weight: "10")
+  storageContents(input: ProductStorageContentsInput!): [StorageContent!]!
+    @authorize(policy: "GraphQL.Permission.Any")
+    @cost(weight: "10")
+  weight: ProductWeight @cost(weight: "10")
+}
+
+type ProductCharacteristic {
+  characteristic: Characteristic!
+  value: String!
+}
+
+type ProductDonorLink {
+  child: Product!
+  parent: Product!
+  quantity: Int!
+}
+
+type ProductEanMutation {
+  create(input: ProductEanInput!): Boolean!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  delete(input: ProductEanInput!): Boolean!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type ProductGroup {
+  id: Int!
+  name: String! @cost(weight: "10")
+  normalizedName: String! @cost(weight: "10")
+}
+
+type ProductGroupMutations {
+  upsert(input: UpsertProductGroupInput!): ProductGroup!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type ProductGroupQueries {
+  byIds(ids: [Int!]!): [ProductGroup!]! @cost(weight: "10")
+  search(input: SearchProductGroupsInput!): [ProductGroup!]! @cost(weight: "10")
+}
+
+type ProductLink {
+  product: Product!
+  quantity: Int!
+}
+
+type ProductMergeAffectedRows {
+  count: Int!
+  label: String!
+  participant: String!
+}
+
+type ProductMergePreview {
+  affectedRows: [ProductMergeAffectedRows!]!
+  product: ProductMergeResult!
+  warnings: [ProductMergeWarning!]!
+}
+
+type ProductMergeResult {
+  characteristics: [ProductCharacteristic!]!
+  description: String
+  eans: [String!]!
+  group: ProductGroup
+  id: Int!
+  images: [String!]!
+  indicator: String
+  name: String!
+  packingUnit: Int
+  pair: Product
+  producer: Producer!
+  size: ProductSize
+  sku: String!
+  weight: ProductWeight
+}
+
+type ProductMergeWarning {
+  key: String!
+  message: String!
+}
+
+type ProductMutations {
+  addContent(items: [ProductContentItemInput!]!, productId: Int!): Product!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  create(products: [CreateProductInput!]!): [Product!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  createCrosses(linkages: [ProductLinkageInput!]!): Boolean!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  delete(input: DeleteProductInput!): Boolean!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  deleteCharacteristic(characteristicId: Int!, productId: Int!): Product!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  deleteSize(productId: Int!): Product!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  deleteWeight(productId: Int!): Product!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  merge(input: MergeProductsInput!): Job!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  patch(input: PatchProductInput!, productId: Int!): Product!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  removeContent(childProductId: Int!, productId: Int!): Product!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  removeImage(imagePath: String!, productId: Int!): Product!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  setContentCount(childProductId: Int!, productId: Int!, quantity: Int!): Product!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  setSize(input: SetProductSizeInput!): Product!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  setWeight(input: SetProductWeightInput!): Product!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  upsertCharacteristics(items: [UpsertProductCharacteristicInput!]!): Boolean!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type ProductQueries {
+  byEan(input: ProductsByEanInput!): [Product!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  byId(id: Int!): Product
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  byIds(ids: [Int!]!): [Product!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  mergePreview(sourceId: Int!, targetId: Int!): ProductMergePreview!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  resolve(references: [ProductReferenceInput!]!): [ResolvedProductReference!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type ProductRefDiff {
+  new: Product @cost(weight: "10")
+  prev: Product @cost(weight: "10")
+}
+
+type ProductSaleHistory {
+  averageBuyPrice: Decimal!
+  createdBy: User
+  currency: Currency! @cost(weight: "10")
+  discountedPrice: Decimal!
+  organization: Organization!
+  originalPrice: Decimal!
+  product: Product!
+  quantity: Int!
+  saleContentId: Int!
+  saleDate: DateTime!
+  storage: Storage!
+}
+
+type ProductSize {
+  height: Decimal!
+  length: Decimal!
+  unit: DimensionUnit!
+  volumeM3: Decimal!
+  width: Decimal!
+}
+
+type ProductWeight {
+  unit: WeightUnit!
+  weight: Decimal!
+}
+
+type Purchase {
+  comment: String @cost(weight: "10")
+  contents: [PurchaseContent!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  currency: Currency! @cost(weight: "10")
+  id: UUID!
+  purchaseDatetime: DateTime! @cost(weight: "10")
+  storage: Storage! @cost(weight: "10")
+  supplier: User! @cost(weight: "10")
+  supplierOrganization: Organization! @cost(weight: "10")
+  totalSum: Decimal! @cost(weight: "10")
+  transaction: Transaction!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type PurchaseContent {
+  comment: String
+  count: Int!
+  id: Int!
+  price: Decimal!
+  product: Product!
+  totalSum: Decimal!
+}
+
+type PurchaseCreated {
+  purchase: Purchase!
+}
+
+type PurchaseDeleted {
+  purchaseId: UUID!
+}
+
+type PurchaseMutations {
+  create(input: CreatePurchaseInput!): Purchase!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  delete(input: DeletePurchaseInput!): UUID!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  update(input: UpdatePurchaseInput!): Purchase!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type PurchaseQueries {
+  byId(id: UUID!): Purchase
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  byTransactionId(transactionId: UUID!): Purchase!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  list(input: GetPurchasesInput!): [Purchase!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type PurchaseUpdated {
+  purchase: Purchase!
+}
+
+type ResolvedProductReference {
+  producer: Producer
+  producerName: String!
+  product: Product
+  productId: Int
+  sku: String!
+  supplier: Supplier
+}
+
+type Role {
+  createdAt: DateTime! @cost(weight: "10")
+  description: String @cost(weight: "10")
+  localizedName: String @cost(weight: "10")
+  permissions: [Permission!]! @cost(weight: "10")
+  systemName: String!
+  updatedAt: DateTime! @cost(weight: "10")
+  whoCreated: UUID @cost(weight: "10")
+  whoUpdated: UUID @cost(weight: "10")
+}
+
+type RoleMutations {
+  addPermission(input: AddPermissionToRoleInput!): Role!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  upsert(input: UpsertRoleInput!): Role!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type RoleQueries {
+  byName(name: String!): Role
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  list(input: GetRolesInput!): [Role!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type Sale {
+  buyer: User! @cost(weight: "10")
+  comment: String @cost(weight: "10")
+  contents: [SaleContent!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  currency: Currency! @cost(weight: "10")
+  id: UUID!
+  organization: Organization! @cost(weight: "10")
+  rowVersion: UnsignedInt! @cost(weight: "10")
+  saleDatetime: DateTime! @cost(weight: "10")
+  state: SaleState! @cost(weight: "10")
+  storage: Storage! @cost(weight: "10")
+  totalSum: Decimal! @cost(weight: "10")
+  transaction: Transaction!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type SaleContent {
+  comment: String
+  count: Int!
+  details: [SaleContentDetail!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  discountedPrice: Decimal!
+  id: Int!
+  orderFulfillment: OrderFulfillment @cost(weight: "10")
+  originalPrice: Decimal!
+  product: Product!
+  sale: Sale!
+  totalSum: Decimal!
+}
+
+type SaleContentDetail {
+  buyPrice: Decimal!
+  count: Int!
+  currency: Currency! @cost(weight: "10")
+  id: Int!
+  purchaseDatetime: DateTime!
+  saleContentId: Int!
+  storageContentId: Int!
+}
+
+type SaleCreated {
+  sale: Sale!
+}
+
+type SaleDeleted {
+  sale: Sale!
+}
+
+type SaleMutations {
+  create(input: CreateSaleInput!): Sale!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  delete(input: DeleteSaleInput!): UUID!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  update(input: UpdateSaleInput!): Sale!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type SaleQueries {
+  byId(id: UUID!): Sale
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  byTransactionId(transactionId: UUID!): Sale!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  list(input: GetSalesInput!): [Sale!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type SaleUpdated {
+  sale: Sale!
+}
+
+type SchemaDependency {
+  entityName: String!
+  fieldName: String
+}
+
+type SearchCatalogueSectionItemOfCatalogueCandidate {
+  highlights: Highlights
+  item: CatalogueCandidate!
+}
+
+type SearchCatalogueSectionItemOfProduct {
+  highlights: Highlights
+  item: Product!
+}
+
+type SearchCatalogueSectionOfCatalogueCandidate {
+  items: [SearchCatalogueSectionItemOfCatalogueCandidate!]!
+  total: Long!
+}
+
+type SearchCatalogueSectionOfProduct {
+  items: [SearchCatalogueSectionItemOfProduct!]!
+  total: Long!
+}
+
+type SingleRunJob implements Job {
+  attempts: Int! @cost(weight: "10")
+  createdAt: DateTime! @cost(weight: "10")
+  createdBy: User @cost(weight: "10")
+  dependsOn: [String!]! @cost(weight: "10")
+  errorMessage: String @cost(weight: "10")
+  id: UUID!
+  info: JobInfo @cost(weight: "10")
+  inputInitialized: Boolean! @cost(weight: "10")
+  isStep: Boolean! @cost(weight: "10")
+  lockedAt: DateTime @cost(weight: "10")
+  maxAttempts: Int! @cost(weight: "10")
+  multiStepJob: MultiStepJob @cost(weight: "10")
+  state: JobState!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  status: JobStatus! @cost(weight: "10")
+  stepKey: String @cost(weight: "10")
+  updatedAt: DateTime! @cost(weight: "10")
+}
+
+type SingleRunJobInfo implements JobInfo {
+  description: String!
+  initStateSchema: ObjectSchema!
   name: String!
   systemName: String!
 }
 
-input CreateProducerInput {
+type Storage {
+  code: String!
+  description: String @cost(weight: "10")
+  location: String @cost(weight: "10")
+  type: StorageType! @cost(weight: "10")
+}
+
+type StorageContent {
+  buyPrice: Decimal!
+  count: Int!
+  currency: Currency! @cost(weight: "10")
+  id: Int!
+  product: Product!
+  purchaseDatetime: DateTime!
+  rowVersion: UnsignedInt!
+  storage: Storage!
+}
+
+type StorageContentMutations {
+  add(input: AddStorageContentInput!): Boolean!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  edit(items: [EditStorageContentInput!]!): Boolean!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  setToZero(contentId: Int!, rowVersion: UnsignedInt!): Boolean!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type StorageContentQueries {
+  search(input: StorageContentsSearchInput!): [StorageContent!]!
+    @authorize(policy: "GraphQL.Permission.Any")
+    @cost(weight: "10")
+}
+
+type StorageMutations {
+  create(input: CreateStorageInput!): Storage!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  delete(code: String!): Boolean!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  edit(code: String!, input: PatchStorageInput!): Storage!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type StorageQueries {
+  byCode(code: String!): Storage
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  list(input: GetStoragesInput!): [Storage!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type StorageRefDiff {
+  new: Storage @cost(weight: "10")
+  prev: Storage @cost(weight: "10")
+}
+
+type StringDiff {
+  new: String
+  prev: String
+}
+
+type SupplierProduct {
+  candidateId: UUID
+  crosses: [SupplierProduct!]! @cost(weight: "10")
+  id: Int!
+  names: [SupplierProductName!]!
+  producer: String!
+  sku: String!
+  supplier: Supplier!
+}
+
+type SupplierProductName {
+  id: Int!
   name: String!
+  supplierProductId: Int!
+}
+
+type Transaction {
+  amount: Decimal! @cost(weight: "10")
+  currency: Currency! @cost(weight: "10")
+  id: UUID!
+  isCompleted: Boolean! @cost(weight: "10")
+  isReversed: Boolean! @cost(weight: "10")
+  purchase: Purchase
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  receiver: Organization! @cost(weight: "10")
+  reversedAt: DateTime @cost(weight: "10")
+  reversedBy: User @cost(weight: "10")
+  sale: Sale @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
+  sender: Organization! @cost(weight: "10")
+  sourceType: TransactionSourceType! @cost(weight: "10")
+  transactionDate: DateTime! @cost(weight: "10")
+  type: TransactionType! @cost(weight: "10")
+}
+
+type TransactionMutations {
+  create(input: CreateTransactionInput!): Transaction!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  reverse(input: ReverseTransactionInput!): Transaction!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type TransactionQueries {
+  byId(id: UUID!): Transaction
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  list(input: GetTransactionsInput!): [Transaction!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type UnknownHistory {
+  raw: Any!
+}
+
+type UploadedFile {
+  fullPath: String!
+  key: String!
+  lastModified: DateTime
+  size: Long!
+}
+
+type UploadedFilesPage {
+  files: [UploadedFile!]!
+  hasMore: Boolean!
+  nextCursor: String
+}
+
+type UploadMutations {
+  complete(fileName: String!): Boolean!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  createRequest(input: CreateUploadRequestInput!): String!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type UploadQueries {
+  list(input: GetUploadsInput!): UploadedFilesPage!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type User {
+  accessFailedCount: Int!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  createdAt: DateTime! @cost(weight: "10")
+  emails: [UserEmail!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  id: UUID!
+  info: UserInfo @cost(weight: "10")
+  lastLoginAt: DateTime
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  lockoutEnd: DateTime
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  normalizedUserName: String! @cost(weight: "10")
+  permissions: [Permission!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  phones: [UserPhone!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  roles: [Role!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  twoFactorEnabled: Boolean!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  updatedAt: DateTime! @cost(weight: "10")
+  userName: String! @cost(weight: "10")
+}
+
+type UserEmail {
+  confirmed: Boolean!
+  confirmedAt: DateTime
+  createdAt: DateTime!
+  email: String!
+  emailType: EmailType!
+  isPrimary: Boolean!
+  updatedAt: DateTime!
+}
+
+type UserInfo {
   description: String
+  name: String!
+  surname: String!
+}
+
+type UserMutations {
+  addEmail(input: AddUserEmailInput!): User!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  addPermissions(input: UserPermissionsInput!): User!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  addRoles(input: UserRolesInput!): User!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  create(input: CreateUserInput!): User!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  editInfo(input: EditUserInfoInput!): User!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  makeEmailPrimary(input: UserEmailInput!): User!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  makeMyEmailPrimary(email: String!): User! @authorize @cost(weight: "10")
+  removeEmail(input: UserEmailInput!): User!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  removePermissions(input: UserPermissionsInput!): User!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  removeRoles(input: UserRolesInput!): User!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  requestEmailVerification(input: UserEmailInput!): Boolean!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  requestMyEmailVerification(email: String!): Boolean!
+    @authorize
+    @cost(weight: "10")
+}
+
+type UserPhone {
+  isConfirmed: Boolean!
+  isPrimary: Boolean!
+  number: String!
+  type: PhoneType!
+}
+
+type UserQueries {
+  byId(id: UUID!): User
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  list(input: GetUsersInput!): [User!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+  search(input: SearchUsersInput!): [User!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type UserRefDiff {
+  new: User @cost(weight: "10")
+  prev: User @cost(weight: "10")
+}
+
+type UuidDiff {
+  new: UUID
+  prev: UUID
+}
+
+interface Job {
+  attempts: Int!
+  createdAt: DateTime!
+  createdBy: User
+  dependsOn: [String!]!
+  errorMessage: String
+  id: UUID!
+  info: JobInfo
+  inputInitialized: Boolean!
+  isStep: Boolean!
+  lockedAt: DateTime
+  maxAttempts: Int!
+  multiStepJob: MultiStepJob
+  state: JobState!
+  status: JobStatus!
+  stepKey: String
+  updatedAt: DateTime!
+}
+
+interface JobInfo {
+  description: String!
+  initStateSchema: ObjectSchema!
+  name: String!
+  systemName: String!
+}
+
+union ChartReferenceTarget = Product | Organization | User
+
+union HistoryFields =
+  | OrderFulfillmentHistory
+  | OrderHistory
+  | OrderItemHistory
+  | UnknownHistory
+
+input AddPermissionToRoleInput {
+  permissionName: String!
+  roleName: String!
+}
+
+input AddStorageContentInput {
+  items: [NewStorageContentInput!]!
+  storageCode: String!
+}
+
+input AddUserEmailInput {
+  email: String!
+  type: EmailType!
+  userId: UUID!
+}
+
+input AnalyticsRunCursorValueInput {
+  createdAt: DateTime!
+  id: UUID!
+}
+
+input CandidateToCatalogueInput {
+  id: UUID!
+  selectedName: String
+}
+
+input CatalogueProductFilterInput {
+  nameModes: [SearchMatchType!]
+  producerIds: [Int!]
+  productCriteria: ProductSearchCriteriaInput
+  productGroupIds: [Int!]
+  query: String
+  skuModes: [SearchMatchType!]
+}
+
+input CatalogueSearchInput {
+  candidateMappingStatus: CandidateMappingStatus
+  catalogueCandidateSortBy: [SearchCatalogueCandidateSortBy!]
+  includeHighlights: Boolean
+  nameModes: [SearchMatchType!]
+  pagination: PaginationInput!
+  producerIds: [Int!]
+  productCriteria: ProductSearchCriteriaInput
+  productGroupIds: [Int!]
+  productSortBy: [SearchProductSortBy!]
+  query: String
+  skuModes: [SearchMatchType!]
+  targets: [SearchTarget!]!
+}
+
+input ChangeOrderStatusInput {
+  orderId: UUID!
+  rowVersion: UnsignedInt!
+}
+
+input CharacteristicSortBy {
+  argument: String
+  field: CharacteristicSortField!
+  isDescending: Boolean!
+}
+
+input CreateCurrencyInput {
+  code: String!
+  currencySign: String!
+  name: String!
+  shortName: String!
+}
+
+input CreateDeliveryScheduleInput {
+  arrivalTime: LocalTime!
+  days: [DayOfWeek!]!
+  storageCode: String!
+  supplier: Supplier!
+}
+
+input CreateGenerationRequestInput {
+  documentRequest: String!
+  documentSystemName: String!
+}
+
+input CreateJobInput {
+  inputState: String!
+  maxAttempts: Int!
+  systemName: String!
+}
+
+input CreateJobScheduleInput {
+  cron: String!
+  description: String
+  enabled: Boolean!
+  inputState: String!
+  jobSystemName: String!
+  maxAttempts: Int!
+  name: String!
+}
+
+input CreateOrganizationInput {
+  name: String!
+  ownerId: UUID!
+  systemName: String!
+}
+
+input CreateProducerInput {
+  description: String
+  name: String!
 }
 
 input CreateProducerSupplierMappingInput {
@@ -359,36 +1875,36 @@ input CreateProducerSupplierMappingInput {
 }
 
 input CreateProductInput {
-  sku: String!
+  description: String
+  groupId: Int
+  indicator: String
   name: String!
   producerId: Int!
-  description: String
-  indicator: String
-  groupId: Int
+  sku: String!
 }
 
 input CreatePurchaseInput {
-  supplierUserId: UUID!
-  supplierOrganizationId: UUID!
-  storageCode: String!
-  currencyId: Int!
-  purchaseDate: DateTime!
-  contents: [NewPurchaseContentInput!]!
   comment: String
-  payedSum: Decimal
+  contents: [NewPurchaseContentInput!]!
+  currencyId: Int!
   forcePayment: Boolean
+  payedSum: Decimal
+  purchaseDate: DateTime!
+  storageCode: String!
+  supplierOrganizationId: UUID!
+  supplierUserId: UUID!
 }
 
 input CreateSaleInput {
-  userId: UUID!
-  organizationId: UUID!
-  storageCode: String!
-  currencyId: Int!
-  saleDateTime: DateTime!
-  contents: [NewSaleContentInput!]!
   comment: String
-  payedSum: Decimal
+  contents: [NewSaleContentInput!]!
+  currencyId: Int!
   forcePayment: Boolean
+  organizationId: UUID!
+  payedSum: Decimal
+  saleDateTime: DateTime!
+  storageCode: String!
+  userId: UUID!
 }
 
 input CreateStorageInput {
@@ -399,90 +1915,41 @@ input CreateStorageInput {
 }
 
 input CreateTransactionInput {
-  organizationId: UUID!
-  direction: SystemTransactionDirection!
   amount: Decimal!
   currencyId: Int!
-  transactionDateTime: DateTime!
+  direction: SystemTransactionDirection!
   forcePayment: Boolean
+  organizationId: UUID!
+  transactionDateTime: DateTime!
 }
 
 input CreateUploadRequestInput {
-  fileName: String!
   contentType: String!
+  fileName: String!
 }
 
 input CreateUserEmailInput {
   email: String!
-  type: EmailType!
-  isPrimary: Boolean!
   isConfirmed: Boolean!
+  isPrimary: Boolean!
+  type: EmailType!
 }
 
 input CreateUserInput {
-  userName: String!
-  password: String!
-  userInfo: UserInfoInput!
   emails: [CreateUserEmailInput!]!
+  password: String!
   phones: [CreateUserPhoneInput!]!
   roles: [String!]!
+  userInfo: UserInfoInput!
+  userName: String!
 }
 
 input CreateUserPhoneInput {
+  isConfirmed: Boolean!
+  isPrimary: Boolean!
   number: String!
   type: PhoneType!
-  isPrimary: Boolean!
-  isConfirmed: Boolean!
 }
-
-type CsvColumnSchema {
-  propertyName: String!
-  names: [String!]!
-  type: SchemaValueType!
-  required: Boolean!
-  labelKey: String
-  descriptionKey: String
-  label: String
-  description: String
-}
-
-type CsvSchema {
-  columns: [CsvColumnSchema!]!
-}
-
-type Currency {
-  history(pagination: PaginationInput!): [CurrencyRateHistory!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  id: Int! @shareable
-  shortName: String!
-  name: String!
-  sign: String!
-  code: String!
-}
-
-type CurrencyMutations {
-  create(input: CreateCurrencyInput!): Currency! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  updateRates: Boolean! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
-type CurrencyQueries {
-  byId(id: Int!): Currency @lookup @cost(weight: "10")
-  list: [Currency!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  base: Currency! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
-type CurrencyRateHistory {
-  fromCurrency: Currency! @cost(weight: "10")
-  toCurrency: Currency! @cost(weight: "10")
-  id: Int!
-  rate: Decimal!
-  createdAt: DateTime!
-}
-
-"The `DateTime` scalar type represents a date and time with time zone offset information."
-scalar DateTime @specifiedBy(url: "https://scalars.graphql.org/chillicream/date-time.html")
-
-"The `Decimal` scalar type represents a decimal floating-point number with high precision."
-scalar Decimal @specifiedBy(url: "https://scalars.graphql.org/chillicream/decimal.html")
 
 input DeleteProductInput {
   productId: Int!
@@ -494,88 +1961,46 @@ input DeletePurchaseInput {
 }
 
 input DeleteSaleInput {
-  saleId: UUID!
   rowVersion: UnsignedInt!
+  saleId: UUID!
 }
 
-enum DimensionUnit {
-  CENTIMETER
-  METER
-  MILLIMETER
+input DeliveryScheduleExceptionInput {
+  date: LocalDate!
+  storageCode: String!
+  supplier: Supplier!
 }
 
-type DocumentDefinition {
-  systemName: String!
-  documentGroup: String!
-  name: String!
-  description: String!
-  supportedDocumentTypes: [DocumentType!]!
-  requestSchema: ObjectSchema!
-  templateSchema: ObjectSchema!
+input DocumentGenerationRequestSortBy {
+  argument: String
+  field: DocumentGenerationRequestSortField!
+  isDescending: Boolean!
 }
-
-type DocumentGenerationRequest {
-  job: Job @cost(weight: "10")
-  status: JobStatus! @cost(weight: "10")
-  documentSystemName: String! @cost(weight: "10")
-  requesterId: UUID @cost(weight: "10")
-  createdAt: DateTime! @cost(weight: "10")
-  generatedAt: DateTime @cost(weight: "10")
-  expiresAt: DateTime @cost(weight: "10")
-  fileLink: DocumentLink @cost(weight: "10")
-  requestId: UUID!
-}
-
-type DocumentLink {
-  url: String!
-  expiresAtUtc: DateTime!
-}
-
-type DocumentMutations {
-  createGenerationRequest(input: CreateGenerationRequestInput!): DocumentGenerationRequest! @authorize(policy: "GraphQL.Permission.Any") @cost(weight: "10")
-}
-
-type DocumentQueries {
-  available: [DocumentDefinition!]! @authorize(policy: "GraphQL.Permission.Any") @cost(weight: "10")
-  byId(requestId: UUID!): DocumentGenerationRequest @lookup @authorize(policy: "GraphQL.Permission.Any") @cost(weight: "10")
-  byIds(requestIds: [UUID!]!): [DocumentGenerationRequest!]! @authorize(policy: "GraphQL.Permission.Any") @cost(weight: "10")
-  search(input: SearchDocumentsInput!): [DocumentGenerationRequest!]! @authorize(policy: "GraphQL.Permission.Any") @cost(weight: "10")
-}
-
-enum DocumentType {
-  PDF
-  EXCEL
-  HTML
-  DOCX
-}
-
-"The `Duration` scalar type represents a duration of time."
-scalar Duration @specifiedBy(url: "https://scalars.graphql.org/chillicream/duration.html")
 
 input EditPurchaseContentInput {
-  id: Int
-  productId: Int!
-  count: Int!
-  price: Decimal!
   comment: String
+  count: Int!
+  id: Int
+  price: Decimal!
+  productId: Int!
 }
 
 input EditSaleContentInput {
-  id: Int
-  productId: Int!
+  comment: String
   count: Int!
+  id: Int
   price: Decimal!
   priceWithDiscount: Decimal!
-  comment: String
+  productId: Int!
 }
 
 input EditStorageContentInput {
-  id: Int!
-  rowVersion: UnsignedInt!
-  count: GqlPatchFieldOfInt32Input
-  purchaseDatetime: GqlPatchFieldOfDateTimeInput
   buyPrice: GqlPatchFieldOfDecimalInput
+  count: GqlPatchFieldOfInt32Input
   currencyId: GqlPatchFieldOfInt32Input
+  id: Int!
+  purchaseDatetime: GqlPatchFieldOfDateTimeInput
+  rowVersion: UnsignedInt!
 }
 
 input EditUserInfoInput {
@@ -583,83 +2008,60 @@ input EditUserInfoInput {
   userInfo: UserInfoInput!
 }
 
-type EmailOptions {
-  maxEmailCount: Int!
-  minEmailCount: Int!
-}
-
-enum EmailType {
-  PERSONAL
-  WORK
-  UNKNOWN
-}
-
-type FieldSchema {
-  name: String!
-  type: SchemaValueType!
-  labelKey: String
-  descriptionKey: String
-  label: String
-  description: String
-  required: Boolean!
-  control: InputControlType
-  accepts: [String!]!
-  dependency: SchemaDependency
-  nestedSchema: ObjectSchema
-}
-
-scalar FieldSelectionMap
-
-scalar FieldSelectionSet
-
 input GetAnalyticsRunsInput {
-  cursor: GqlCursorOfNullableOfAnalyticsRunCursorValueInput!
   analysisType: String
+  cursor: GqlCursorOfNullableOfAnalyticsRunCursorValueInput!
   isPinned: Boolean
   periodFrom: DateTime
   periodTo: DateTime
 }
 
+input GetOpenOrderItemsInput {
+  organizationId: UUID!
+  productIds: [Int!]!
+  storageCode: String
+}
+
 input GetOrdersInput {
-  pagination: PaginationInput!
-  rangeStartDate: DateTime
-  rangeEndDate: DateTime
-  organizationIds: [UUID!]
-  userIds: [UUID!]
   currencyIds: [Int!]
-  productIds: [Int!]
-  statuses: [OrderStatus!]
   fulfillmentStatuses: [OrderFulfillmentStatus!]
-  sources: [OrderSource!]
-  sortBy: [OrderSortBy!]
+  organizationIds: [UUID!]
+  pagination: PaginationInput!
+  productIds: [Int!]
+  rangeEndDate: DateTime
+  rangeStartDate: DateTime
   searchTerm: String
+  sortBy: [OrderSortBy!]
+  sources: [OrderSource!]
+  statuses: [OrderStatus!]
+  userIds: [UUID!]
 }
 
 input GetOrganizationsInput {
-  pagination: PaginationInput!
-  sortBy: [OrganizationSortBy!]
-  searchTerm: String
-  userId: UUID
   ids: [UUID!]
-  types: [OrganizationType!]
+  pagination: PaginationInput!
+  searchTerm: String
   showHidden: Boolean
+  sortBy: [OrganizationSortBy!]
+  types: [OrganizationType!]
+  userId: UUID
 }
 
 input GetProducersInput {
+  ids: [Int!]
   pagination: PaginationInput!
   searchTerm: String
-  ids: [Int!]
 }
 
 input GetPurchasesInput {
-  pagination: PaginationInput!
-  rangeStartDate: DateTime
-  rangeEndDate: DateTime
-  supplierOrganizationIds: [UUID!]
   currencyIds: [Int!]
+  pagination: PaginationInput!
   productIds: [Int!]
-  sortBy: [PurchaseSortBy!]
+  rangeEndDate: DateTime
+  rangeStartDate: DateTime
   searchTerm: String
+  sortBy: [PurchaseSortBy!]
+  supplierOrganizationIds: [UUID!]
 }
 
 input GetRolesInput {
@@ -668,15 +2070,15 @@ input GetRolesInput {
 }
 
 input GetSalesInput {
-  pagination: PaginationInput!
-  rangeStartDate: DateTime
-  rangeEndDate: DateTime
-  organizationIds: [UUID!]
   currencyIds: [Int!]
+  organizationIds: [UUID!]
+  pagination: PaginationInput!
   productIds: [Int!]
-  states: [SaleState!]
-  sortBy: [SaleSortBy!]
+  rangeEndDate: DateTime
+  rangeStartDate: DateTime
   searchTerm: String
+  sortBy: [SaleSortBy!]
+  states: [SaleState!]
 }
 
 input GetStoragesInput {
@@ -686,13 +2088,13 @@ input GetStoragesInput {
 }
 
 input GetTransactionsInput {
-  cursor: GqlCursorOfNullableOfTransactionCursorValueInput!
-  rangeStart: DateTime
-  rangeEnd: DateTime
   currencyId: Int
-  senderId: UUID
-  receiverId: UUID
+  cursor: GqlCursorOfNullableOfTransactionCursorValueInput!
   logicalOperation: LogicalOperation
+  rangeEnd: DateTime
+  rangeStart: DateTime
+  receiverId: UUID
+  senderId: UUID
   skipReversed: Boolean
 }
 
@@ -702,30 +2104,30 @@ input GetUploadsInput {
 }
 
 input GetUsersInput {
-  pagination: PaginationInput!
+  description: String
+  email: String
   id: UUID
   name: String
-  surname: String
-  email: String
+  pagination: PaginationInput!
   phone: String
-  userName: String
-  description: String
   roles: [String!]
+  surname: String
+  userName: String
 }
 
 input GqlCursorOfNullableOfAnalyticsRunCursorValueInput {
-  value: AnalyticsRunCursorValueInput
   size: Int!
+  value: AnalyticsRunCursorValueInput
 }
 
 input GqlCursorOfNullableOfDateTimeInput {
-  value: DateTime
   size: Int!
+  value: DateTime
 }
 
 input GqlCursorOfNullableOfTransactionCursorValueInput {
-  value: TransactionCursorValueInput
   size: Int!
+  value: TransactionCursorValueInput
 }
 
 input GqlPatchFieldOfBooleanInput {
@@ -763,72 +2165,52 @@ input GqlPatchFieldOfStringInput {
   value: String
 }
 
-type Highlight {
-  field: String!
-  fragments: [String!]!
+input IssueExtraLineInput {
+  comment: String
+  count: Int!
+  discountedPrice: Decimal!
+  originalPrice: Decimal!
+  productId: Int!
 }
 
-type Highlights {
-  items: [Highlight!]!
+input IssueOrderInput {
+  items: [IssueOrderItemInput!]!
+  orderId: UUID!
+  rowVersion: UnsignedInt!
 }
 
-enum InputControlType {
-  UPLOAD_FILE
-  TEXT_FIELD
-  DATE_PICKER
-  ENTITY_SELECTOR
-  ENUM_SELECTOR
-  NAMED_OBJECT_SELECTOR
-  MONTH_PICKER
+input IssueOrderItemInput {
+  comment: String
+  orderItemId: Int!
+  quantity: Int!
 }
 
-enum JobStatus {
-  PENDING
-  LOCKED
-  PROCESSING
-  FAILED
-  SUCCEEDED
-  CANCELLATION_REQUESTED
-  CANCELLED
-  WAITING
-  BLOCKED
+input IssueOrdersInput {
+  buyerUserId: UUID!
+  comment: String
+  extraLines: [IssueExtraLineInput!]
+  forcePayment: Boolean
+  orders: [IssueOrderInput!]!
+  organizationId: UUID!
+  payedSum: Decimal
+  saleDateTime: DateTime!
+  storageCode: String!
+}
+
+input JobScheduleSortBy {
+  argument: String
+  field: JobScheduleSortField!
+  isDescending: Boolean!
+}
+
+input JobSortBy {
+  argument: String
+  field: JobSortField!
+  isDescending: Boolean!
 }
 
 input ListNotificationsInput {
   cursor: GqlCursorOfNullableOfDateTimeInput!
-}
-
-enum LogicalOperation {
-  AND
-  OR
-}
-
-"The `Long` scalar type represents a signed 64-bit integer."
-scalar Long @specifiedBy(url: "https://scalars.graphql.org/chillicream/long.html")
-
-type MarkupGroup {
-  name: String @cost(weight: "10")
-  sourceMessageId: UUID @cost(weight: "10")
-  ranges(pagination: PaginationInput!): [MarkupRange!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  id: Int!
-  currency: Currency! @cost(weight: "10")
-}
-
-type MarkupGroupMutations {
-  upsert(input: UpsertMarkupGroupInput!): MarkupGroup! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  delete(id: Int!): Boolean! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
-type MarkupGroupQueries {
-  byId(id: Int!): MarkupGroup @lookup @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  search(input: SearchMarkupGroupsInput!): [MarkupGroup!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
-type MarkupRange {
-  id: Int!
-  rangeStart: Decimal!
-  rangeEnd: Decimal!
-  markup: Decimal!
 }
 
 input MaxCandidateCrossesInput {
@@ -837,188 +2219,39 @@ input MaxCandidateCrossesInput {
   linkageType: ProductLinkageType!
 }
 
-type Mutation {
-  jobs: JobMutations!
-  jobSchedules: JobScheduleMutations!
-  deliverySchedules: DeliveryScheduleMutations!
-  analytics: AnalyticsMutations!
-  orders: OrderMutations!
-  users: UserMutations!
-  roles: RoleMutations!
-  currencies: CurrencyMutations!
-  producers: ProducerMutations!
-  storages: StorageMutations!
-  uploads: UploadMutations!
-  storageContents: StorageContentMutations!
-  organizations: OrganizationMutations!
-  transactions: TransactionMutations!
-  purchases: PurchaseMutations!
-  sales: SaleMutations!
-  catalogueCandidates: CatalogueCandidateMutations!
-  notifications: NotificationMutations!
-  documents: DocumentMutations!
-  productGroups: ProductGroupMutations!
-  characteristics: CharacteristicMutations!
-  products: ProductMutations!
-  productEans: ProductEanMutation!
-  markupGroups: MarkupGroupMutations!
-  priceAppliers: PriceApplierMutations!
+input MergeProductsInput {
+  notify: Boolean!
+  sourceId: Int!
+  targetId: Int!
 }
 
 input NewPurchaseContentInput {
-  productId: Int!
+  comment: String
   count: Int!
   price: Decimal!
-  comment: String
+  productId: Int!
 }
 
 input NewSaleContentInput {
-  productId: Int!
+  comment: String
   count: Int!
   price: Decimal!
   priceWithDiscount: Decimal!
-  comment: String
+  productId: Int!
 }
 
 input NewStorageContentInput {
-  productId: Int!
-  currencyId: Int!
   buyPrice: Decimal!
   count: Int!
+  currencyId: Int!
+  productId: Int!
   purchaseDate: DateTime!
 }
 
-type Notification {
-  id: Int!
-  userId: UUID!
-  text: String!
-  createdAt: DateTime!
-  seenAt: DateTime
-}
-
-type NotificationCreated {
-  notification: Notification!
-}
-
-type NotificationMutations {
-  see(ids: [Int!]!): Boolean! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  send(input: SendNotificationInput!): Boolean! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  upsertPreferences(input: UpsertNotificationPreferencesInput!): Boolean! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
-type NotificationPreference {
-  userId: UUID!
-  channelName: String!
-  localizableChannelName: String!
-  enabled: Boolean!
-}
-
-type NotificationQueries {
-  byId(id: Int!): Notification @lookup @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  myPreferences: [NotificationPreference!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  list(input: ListNotificationsInput!): [Notification!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
-type ObjectSchema {
-  version: Int!
-  fields: [FieldSchema!]!
-  csvSchema: CsvSchema
-}
-
-type OptionQueries {
-  emails: EmailOptions! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
-type Order {
-  organization: Organization! @cost(weight: "10")
-  user: User @cost(weight: "10")
-  currency: Currency! @cost(weight: "10")
-  source: OrderSource! @cost(weight: "10")
-  status: OrderStatus! @cost(weight: "10")
-  fulfillmentStatus: OrderFulfillmentStatus! @cost(weight: "10")
-  confirmedBy: User @cost(weight: "10")
-  confirmedAt: DateTime @cost(weight: "10")
-  createdAt: DateTime! @cost(weight: "10")
-  updatedAt: DateTime! @cost(weight: "10")
-  rowVersion: UnsignedInt! @cost(weight: "10")
-  items: [OrderItem!]! @cost(weight: "10")
-  id: UUID!
-}
-
-enum OrderFulfillmentStatus {
-  NOT_AVAILABLE
-  PARTIALLY_AVAILABLE
-  FULLY_AVAILABLE
-}
-
-type OrderItem {
-  id: Int!
-  product: Product!
-  count: Int!
-  unitPrice: Decimal
-  totalPrice: Decimal
-  priceOrigin: PriceOrigin!
-}
-
-type OrderMutations {
-  upsert(input: UpsertOrderInput!): Order! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  confirm(input: ChangeOrderStatusInput!): Order! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  complete(input: ChangeOrderStatusInput!): Order! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  cancel(input: ChangeOrderStatusInput!): Order! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  delete(input: ChangeOrderStatusInput!): Order! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
-type OrderQueries {
-  byId(id: UUID!): Order @lookup @authorize(policy: "GraphQL.Permission.Any") @cost(weight: "10")
-  byIds(ids: [UUID!]!): [Order!]! @authorize(policy: "GraphQL.Permission.Any") @cost(weight: "10")
-  list(input: GetOrdersInput!): [Order!]! @authorize(policy: "GraphQL.Permission.Any") @cost(weight: "10")
-}
-
-enum OrderSource {
-  MANUAL
-  ONLINE
-}
-
-enum OrderStatus {
-  PENDING
-  CONFIRMED
-  COMPLETED
-  CANCELLED
-  DELETED
-}
-
-type Organization {
-  type: OrganizationType! @cost(weight: "10")
-  name: String! @cost(weight: "10")
-  systemName: String! @cost(weight: "10")
-  isHidden: Boolean! @cost(weight: "10")
-  owner: User! @cost(weight: "10")
-  approximateBalanceInBaseCurrency: Decimal @cost(weight: "10")
-  members(input: OrganizationMembersInput!): [OrganizationMember!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  transactions(input: OrganizationTransactionsInput!): [Transaction!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  finances: OrganizationFinances! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  id: UUID!
-}
-
-type OrganizationBalance {
-  currency: Currency! @cost(weight: "10")
-  balance: Decimal!
-}
-
-type OrganizationFinances {
-  financialProfile: OrganizationFinancialProfile
-  balances: [OrganizationBalance!]!
-}
-
-type OrganizationFinancialProfile {
-  netPositionInBaseCurrency: Decimal!
-  minimalAllowedBalance: Decimal!
-}
-
-type OrganizationMember {
-  organization: Organization!
-  user: User!
-  role: OrganizationRole!
+input OrderSortBy {
+  argument: String
+  field: OrderSortField!
+  isDescending: Boolean!
 }
 
 input OrganizationMemberInput {
@@ -1028,54 +2261,26 @@ input OrganizationMemberInput {
 
 input OrganizationMemberRoleInput {
   organizationId: UUID!
-  userId: UUID!
   role: OrganizationRole!
+  userId: UUID!
 }
 
 input OrganizationMembersInput {
   pagination: PaginationInput!
 }
 
-type OrganizationMutations {
-  create(input: CreateOrganizationInput!): Organization! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  update(input: UpdateOrganizationInput!): Organization! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  addMember(input: OrganizationMemberRoleInput!): Organization! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  changeMemberRole(input: OrganizationMemberRoleInput!): Organization! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  removeMember(input: OrganizationMemberInput!): Organization! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  updateFinancialProfile(input: UpdateOrganizationFinancialProfileInput!): Organization! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
-type OrganizationQueries {
-  byId(id: UUID!): Organization @lookup @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  bySystemName(systemName: String!): Organization! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  list(input: GetOrganizationsInput!): [Organization!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  isSystemNameAvailable(systemName: String!): Boolean! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
-enum OrganizationRole {
-  OWNER
-  ADMIN
-  MANAGER
-  MEMBER
+input OrganizationSortBy {
+  argument: String
+  field: OrganizationSortField!
+  isDescending: Boolean!
 }
 
 input OrganizationTransactionsInput {
-  cursor: GqlCursorOfNullableOfTransactionCursorValueInput!
-  rangeStart: DateTime
-  rangeEnd: DateTime
   currencyId: Int
+  cursor: GqlCursorOfNullableOfTransactionCursorValueInput!
+  rangeEnd: DateTime
+  rangeStart: DateTime
   skipReversed: Boolean
-}
-
-enum OrganizationType {
-  INDIVIDUAL
-  BUSINESS
-  SYSTEM
-}
-
-type Pagination {
-  page: Int!
-  size: Int!
 }
 
 input PaginationInput {
@@ -1084,19 +2289,19 @@ input PaginationInput {
 }
 
 input PatchProducerInput {
-  name: GqlPatchFieldOfStringInput
   description: GqlPatchFieldOfStringInput
+  name: GqlPatchFieldOfStringInput
 }
 
 input PatchProductInput {
-  sku: GqlPatchFieldOfStringInput
-  name: GqlPatchFieldOfStringInput
-  producerId: GqlPatchFieldOfInt32Input
   description: GqlPatchFieldOfStringInput
-  packingUnit: GqlPatchFieldOfNullableOfInt32Input
-  indicator: GqlPatchFieldOfStringInput
   groupId: GqlPatchFieldOfNullableOfInt32Input
+  indicator: GqlPatchFieldOfStringInput
+  name: GqlPatchFieldOfStringInput
+  packingUnit: GqlPatchFieldOfNullableOfInt32Input
   pairId: GqlPatchFieldOfNullableOfInt32Input
+  producerId: GqlPatchFieldOfInt32Input
+  sku: GqlPatchFieldOfStringInput
 }
 
 input PatchStorageInput {
@@ -1105,226 +2310,36 @@ input PatchStorageInput {
   type: GqlPatchFieldOfStorageTypeInput
 }
 
-type Permission {
-  name: String! @cost(weight: "10")
-  description: String! @cost(weight: "10")
-  systemName: String! @shareable
-}
-
-enum PhoneType {
-  MOBILE
-  WORK
-  HOME
-  UNKNOWN
-}
-
-type PriceApplier {
-  systemName: String!
-  name: String!
-  isDynamic: Boolean!
-  dslLogic: String
-  states: [PriceApplierState!]!
-}
-
-type PriceApplierMutations {
-  upsert(input: UpsertPriceApplierInput!): PriceApplier! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  delete(systemName: String!): Boolean! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
-type PriceApplierQueries {
-  bySystemName(systemName: String!): PriceApplier! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  list(usage: PriceOfferSourceType!): [PriceApplier!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
-type PriceApplierState {
-  priceApplierSystemName: String!
-  usage: PriceOfferSourceType!
-  order: Int!
-  enabled: Boolean!
-}
-
-type PriceOffer {
-  id: UUID!
-  offerForStorage: Storage!
-  purchasePrice: Decimal!
-  source: PriceOfferSource!
-  availableQuantity: Int!
-  minimumPurchaseQuantity: Int!
-  quantityCoefficient: Int!
-  daysToRefund: Int!
-  deliveryDate: DateTime
-  guaranteedDeliveryDate: DateTime
-  deliveryProbability: Int!
-  orderTill: DateTime
-  expiresAt: DateTime!
-  product: Product!
-  currency: Currency! @cost(weight: "10")
-}
-
-enum PriceOfferSource {
-  OUR_WAREHOUSE
-  ARMTEK
-  FAVORITE_PARTS
-  TMTR
-}
-
-enum PriceOfferSourceType {
-  SUPPLIER
-  OUR_WAREHOUSE
-}
-
-enum TimeGranularity { DAY MONTH YEAR }
-
 input PriceOfferHistoryInput {
-  granularity: TimeGranularity!
-  cursor: GqlCursorOfNullableOfDateTimeInput!
-  descending: Boolean! = true
-  startDate: DateTime
-  endDate: DateTime
   currencyId: Int
+  cursor: GqlCursorOfNullableOfDateTimeInput!
+  descending: Boolean!
+  endDate: DateTime
+  granularity: TimeGranularity!
   source: PriceOfferSource
+  startDate: DateTime
   storageCode: String
 }
 
-type PriceOfferHistory { points: [PriceOfferHistoryPoint!]! nextCursor: DateTime }
-type PriceOfferHistoryPoint { periodStart: DateTime! sources: [PriceOfferHistorySource!]! }
-type PriceOfferHistorySource {
-  source: PriceOfferSource!
-  minPrice: Decimal!
-  maxPrice: Decimal!
-  avgPrice: Decimal!
-  offersCount: Int!
-}
-
-type PriceOption {
-  score: Decimal!
-  sellPrice: Decimal!
-  markup: Decimal!
-  forStorage: Storage!
-  deliveryDays: Int!
-  guaranteedDeliveryDays: Int!
-  deliveryProbability: Int!
-  offer: PriceOffer!
-  currency: Currency! @cost(weight: "10")
-}
-
-enum PriceOrigin {
-  NONE
-  PRICING_SERVICE
-  MANUAL
-}
-
-type PriceRecommendation {
-  quantity: Int!
-  missingQuantity: Int!
-  unitPrice: Decimal
-  totalPrice: Decimal
-  items: [PriceRecommendationItem!]!
-  currency: Currency! @cost(weight: "10")
-}
-
-type PriceRecommendationItem {
-  quantity: Int!
-  unitPrice: Decimal!
-  option: PriceOption! @authorize(policy: "GraphQL.Permission.All")
-}
-
-type Producer {
-  aliases: [String!]! @cost(weight: "10")
-  description: String @cost(weight: "10")
-  id: Int! @shareable
-  name: String! @cost(weight: "10")
-  supplierMappings: [ProducerSupplierMapping!]! @cost(weight: "10")
-}
-
 input ProducerAliasInput {
-  producerId: Int!
   alias: String!
-}
-
-type ProducerMutations {
-  create(input: CreateProducerInput!): Producer! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  edit(producerId: Int!, input: PatchProducerInput!): Producer! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  delete(id: Int!): Boolean! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  addAlias(input: ProducerAliasInput!): Producer! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  deleteAlias(input: ProducerAliasInput!): Producer! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  createSupplierMapping(input: CreateProducerSupplierMappingInput!): ProducerSupplierMapping! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  deleteSupplierMapping(id: Int!): Boolean! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
-type ProducerQueries {
-  byId(id: Int!): Producer @lookup @cost(weight: "10")
-  byIds(ids: [Int!]!): [Producer!]! @cost(weight: "10")
-  list(input: GetProducersInput!): [Producer!]! @cost(weight: "10")
-  search(input: ProducerSearchInput!): [Producer!]! @cost(weight: "10")
+  producerId: Int!
 }
 
 input ProducerSearchInput {
-  query: String
   pagination: PaginationInput!
-}
-
-type ProducerSupplierMapping {
-  id: Int!
-  supplier: Supplier!
-  supplierProducerName: String!
-  producer: Producer!
-}
-
-type Product {
-  alsoBought: [Product!]! @cost(weight: "10")
-  availableStock(input: ProductAvailableStocksInput!): Int! @cost(weight: "10")
-  characteristics: [ProductCharacteristic!]! @cost(weight: "10")
-  contents: [ProductLink!]! @cost(weight: "10")
-  parents: [ProductLink!]! @cost(weight: "10")
-  donors: [ProductDonorLink!]! @cost(weight: "10")
-  crosses(input: ProductCrossesInput!): [Product!]! @cost(weight: "10")
-  description: String @cost(weight: "10")
-  eans: [String!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  group: ProductGroup @cost(weight: "10")
-  id: Int! @shareable
-  images: [String!]! @cost(weight: "10")
-  indicator: String @cost(weight: "10")
-  name: String! @cost(weight: "10")
-  offers(input: ProductOffersInput!): [PriceOption!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  priceOfferHistory(input: PriceOfferHistoryInput!): PriceOfferHistory! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  pair: Product @cost(weight: "10")
-  producer: Producer! @cost(weight: "10")
-  recommendedPrice(input: RecommendedPriceInput!): PriceRecommendation! @authorize(policy: "GraphQL.Permission.Any") @cost(weight: "10")
-  rowVersion: UnsignedInt! @cost(weight: "10")
-  saleHistory(input: ProductSaleHistoryInput!): [ProductSaleHistory!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  size: ProductSize @cost(weight: "10")
-  sku: String! @cost(weight: "10")
-  stock: Long! @cost(weight: "10")
-  storageContents(input: ProductStorageContentsInput!): [StorageContent!]! @authorize(policy: "GraphQL.Permission.Any") @cost(weight: "10")
-  weight: ProductWeight @cost(weight: "10")
+  query: String
 }
 
 input ProductAvailableStocksInput {
   storageCode: String!
 }
 
-type ProductCharacteristic {
-  characteristic: Characteristic!
-  value: String!
-}
-
 input ProductCharacteristicCriteriaInput {
   characteristicId: Int!
-  values: [String!]
-  numericRange: SearchNumericRangeInput
   exists: Boolean
-}
-
-type ProductDonorLink {
-  child: Product!
-  parent: Product!
-  quantity: Int!
-}
-
-type ProductLink {
-  quantity: Int!
-  product: Product!
+  numericRange: SearchNumericRangeInput
+  values: [String!]
 }
 
 input ProductContentItemInput {
@@ -1339,182 +2354,57 @@ input ProductCrossesInput {
 }
 
 input ProductDimensionsCriteriaInput {
-  unit: DimensionUnit!
-  length: SearchNumericRangeInput
-  width: SearchNumericRangeInput
   height: SearchNumericRangeInput
+  length: SearchNumericRangeInput
+  unit: DimensionUnit!
   volume: SearchNumericRangeInput
+  width: SearchNumericRangeInput
 }
 
 input ProductEanInput {
-  productId: Int!
   ean: String!
+  productId: Int!
 }
 
-type ProductEanMutation {
-  create(input: ProductEanInput!): Boolean! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  delete(input: ProductEanInput!): Boolean! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
-type ProductGroup {
-  name: String! @cost(weight: "10")
-  normalizedName: String! @cost(weight: "10")
-  id: Int! @shareable
-}
-
-type ProductGroupMutations {
-  upsert(input: UpsertProductGroupInput!): ProductGroup! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
-type ProductGroupQueries {
-  byIds(ids: [Int!]!): [ProductGroup!]! @cost(weight: "10")
-  search(input: SearchProductGroupsInput!): [ProductGroup!]! @cost(weight: "10")
+input ProductGroupSortBy {
+  argument: String
+  field: ProductGroupSortField!
+  isDescending: Boolean!
 }
 
 input ProductLinkageInput {
-  productId: Int!
   crossProductId: Int!
   linkageType: ProductLinkageType!
-}
-
-enum ProductLinkageType {
-  SINGLE_CROSS
-  FULL_CROSS
-  FULL_LEFT_TO_RIGHT_CROSS
-  FULL_RIGHT_TO_LEFT_CROSS
-}
-
-input MergeProductsInput {
-  sourceId: Int!
-  targetId: Int!
-  notify: Boolean!
-}
-
-type ProductMutations {
-  merge(input: MergeProductsInput!): Job! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  create(products: [CreateProductInput!]!): [Product!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  patch(productId: Int!, input: PatchProductInput!): Product! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  delete(input: DeleteProductInput!): Boolean! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  setSize(input: SetProductSizeInput!): Product! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  deleteSize(productId: Int!): Product! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  setWeight(input: SetProductWeightInput!): Product! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  deleteWeight(productId: Int!): Product! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  upsertCharacteristics(items: [UpsertProductCharacteristicInput!]!): Boolean! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  deleteCharacteristic(productId: Int!, characteristicId: Int!): Product! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  addContent(productId: Int!, items: [ProductContentItemInput!]!): Product! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  removeContent(productId: Int!, childProductId: Int!): Product! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  setContentCount(productId: Int!, childProductId: Int!, quantity: Int!): Product! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  removeImage(productId: Int!, imagePath: String!): Product! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  createCrosses(linkages: [ProductLinkageInput!]!): Boolean! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
+  productId: Int!
 }
 
 input ProductOffersInput {
   currencyId: Int!
-  storageCode: String!
-  sources: [PriceOfferSource!]!
   pagination: PaginationInput!
   sortBy: [ProductPriceOptionSortBy!]
+  sources: [PriceOfferSource!]!
+  storageCode: String!
 }
 
-type ProductQueries {
-  byId(id: Int!): Product @authorize(policy: "GraphQL.Permission.All") @lookup @cost(weight: "10")
-  byIds(ids: [Int!]!): [Product!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  mergePreview(sourceId: Int!, targetId: Int!): ProductMergePreview! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  byEan(input: ProductsByEanInput!): [Product!]! @authorize(policy: "GraphQL.Permission.All") @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  resolve(references: [ProductReferenceInput!]!): [ResolvedProductReference!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
-type ProductMergePreview {
-  product: ProductMergeResult!
-  warnings: [ProductMergeWarning!]!
-  affectedRows: [ProductMergeAffectedRows!]!
-}
-
-type ProductMergeResult {
-  id: Int!
-  sku: String!
-  name: String!
-  description: String
-  indicator: String
-  packingUnit: Int
-  images: [String!]!
-  eans: [String!]!
-  producer: Producer!
-  group: ProductGroup
-  size: ProductSize
-  weight: ProductWeight
-  pair: Product
-  characteristics: [ProductCharacteristic!]!
-}
-
-type ProductMergeWarning {
-  key: String!
-  message: String!
-}
-
-type ProductMergeAffectedRows {
-  participant: String!
-  label: String!
-  count: Int!
+input ProductPriceOptionSortBy {
+  argument: String
+  field: ProductPriceOptionSortField!
+  isDescending: Boolean!
 }
 
 input ProductReferenceInput {
-  sku: String!
   producerName: String!
+  sku: String!
   supplier: Supplier
 }
 
-type ProductSaleHistory {
-  currency: Currency! @cost(weight: "10")
-  saleContentId: Int!
-  product: Product!
-  organization: Organization!
-  storage: Storage!
-  quantity: Int!
-  originalPrice: Decimal!
-  discountedPrice: Decimal!
-  averageBuyPrice: Decimal!
-  saleDate: DateTime!
-  createdBy: User
-}
-
 input ProductSaleHistoryInput {
-  pagination: PaginationInput!
-  storageCode: String
-  organizationId: UUID
   currencyId: Int
-  sortBy: [SaleContentSortBy!]
-  showCrosses: Boolean
-}
-
-input ProductSearchCriteriaInput {
-  weight: ProductWeightCriteriaInput
-  dimensions: ProductDimensionsCriteriaInput
-  characteristics: [ProductCharacteristicCriteriaInput!]
-}
-
-type ProductSize {
-  length: Decimal!
-  width: Decimal!
-  height: Decimal!
-  unit: DimensionUnit!
-  volumeM3: Decimal!
-}
-
-input ProductStorageContentsInput {
+  organizationId: UUID
   pagination: PaginationInput!
+  showCrosses: Boolean
+  sortBy: [SaleContentSortBy!]
   storageCode: String
-  showZeroCount: Boolean!
-}
-
-type ProductWeight {
-  weight: Decimal!
-  unit: WeightUnit!
-}
-
-input ProductWeightCriteriaInput {
-  range: SearchNumericRangeInput!
-  unit: WeightUnit!
 }
 
 input ProductsByEanInput {
@@ -1522,247 +2412,104 @@ input ProductsByEanInput {
   pagination: PaginationInput!
 }
 
-type Purchase {
-  supplier: User! @cost(weight: "10")
-  supplierOrganization: Organization! @cost(weight: "10")
-  comment: String @cost(weight: "10")
-  purchaseDatetime: DateTime! @cost(weight: "10")
-  transaction: Transaction! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  totalSum: Decimal! @cost(weight: "10")
-  storage: Storage! @cost(weight: "10")
-  currency: Currency! @cost(weight: "10")
-  contents: [PurchaseContent!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  id: UUID!
+input ProductSearchCriteriaInput {
+  characteristics: [ProductCharacteristicCriteriaInput!]
+  dimensions: ProductDimensionsCriteriaInput
+  weight: ProductWeightCriteriaInput
 }
 
-type PurchaseContent {
-  id: Int!
-  count: Int!
-  price: Decimal!
-  totalSum: Decimal!
-  comment: String
-  product: Product!
+input ProductSortBy {
+  argument: String
+  field: ProductSortField!
+  isDescending: Boolean!
 }
 
-type PurchaseCreated {
-  purchase: Purchase!
+input ProductStorageContentsInput {
+  pagination: PaginationInput!
+  showZeroCount: Boolean!
+  storageCode: String
 }
 
-type PurchaseDeleted {
-  purchaseId: UUID!
+input ProductWeightCriteriaInput {
+  range: SearchNumericRangeInput!
+  unit: WeightUnit!
 }
 
-type PurchaseMutations {
-  create(input: CreatePurchaseInput!): Purchase! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  update(input: UpdatePurchaseInput!): Purchase! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  delete(input: DeletePurchaseInput!): UUID! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
-type PurchaseQueries {
-  byId(id: UUID!): Purchase @lookup @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  byTransactionId(transactionId: UUID!): Purchase! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  list(input: GetPurchasesInput!): [Purchase!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
-type PurchaseUpdated {
-  purchase: Purchase!
-}
-
-type Query {
-  jobs: JobQueries!
-  jobSchedules: JobScheduleQueries!
-  deliverySchedules: DeliveryScheduleQueries!
-  analytics: AnalyticsQueries!
-  catalogue: CatalogueQueries!
-  catalogueCandidates: CatalogueCandidateQueries!
-  characteristics: CharacteristicQueries!
-  currencies: CurrencyQueries!
-  documents: DocumentQueries!
-  markupGroups: MarkupGroupQueries!
-  notifications: NotificationQueries!
-  options: OptionQueries!
-  orders: OrderQueries!
-  organizations: OrganizationQueries!
-  priceAppliers: PriceApplierQueries!
-  producers: ProducerQueries! @shareable
-  productGroups: ProductGroupQueries!
-  products: ProductQueries! @shareable
-  purchases: PurchaseQueries!
-  roles: RoleQueries!
-  sales: SaleQueries!
-  storageContents: StorageContentQueries!
-  storages: StorageQueries!
-  transactions: TransactionQueries!
-  uploads: UploadQueries!
-  users: UserQueries!
+input PurchaseSortBy {
+  argument: String
+  field: PurchaseSortField!
+  isDescending: Boolean!
 }
 
 input RecommendedPriceInput {
   currencyId: Int!
-  storageCode: String!
   quantity: Int!
   sources: [PriceOfferSource!]!
-}
-
-type ResolvedProductReference {
-  sku: String!
-  producerName: String!
-  supplier: Supplier
-  productId: Int
-  product: Product
-  producer: Producer
+  storageCode: String!
 }
 
 input ReverseTransactionInput {
-  transactionId: UUID!
   forcePayment: Boolean
+  transactionId: UUID!
 }
 
-type Role {
-  localizedName: String @cost(weight: "10")
-  description: String @cost(weight: "10")
-  createdAt: DateTime! @cost(weight: "10")
-  updatedAt: DateTime! @cost(weight: "10")
-  whoCreated: UUID @cost(weight: "10")
-  whoUpdated: UUID @cost(weight: "10")
-  permissions: [Permission!]! @cost(weight: "10")
-  systemName: String! @shareable
+input SaleContentSortBy {
+  argument: String
+  field: SaleContentSortField!
+  isDescending: Boolean!
 }
 
-type RoleMutations {
-  upsert(input: UpsertRoleInput!): Role! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  addPermission(input: AddPermissionToRoleInput!): Role! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
+input SaleSortBy {
+  argument: String
+  field: SaleSortField!
+  isDescending: Boolean!
 }
 
-type RoleQueries {
-  byName(name: String! @is(field: "systemName")): Role @lookup @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  list(input: GetRolesInput!): [Role!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
-type Sale {
-  buyer: User! @cost(weight: "10")
-  organization: Organization! @cost(weight: "10")
-  comment: String @cost(weight: "10")
-  saleDatetime: DateTime! @cost(weight: "10")
-  transaction: Transaction! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  totalSum: Decimal! @cost(weight: "10")
-  storage: Storage! @cost(weight: "10")
-  rowVersion: UnsignedInt! @cost(weight: "10")
-  state: SaleState! @cost(weight: "10")
-  currency: Currency! @cost(weight: "10")
-  contents: [SaleContent!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  id: UUID!
-}
-
-type SaleContent {
-  details: [SaleContentDetail!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  id: Int!
-  count: Int!
-  originalPrice: Decimal!
-  totalSum: Decimal!
-  comment: String
-  discountedPrice: Decimal!
-  product: Product!
-}
-
-type SaleContentDetail {
-  currency: Currency! @cost(weight: "10")
-  id: Int!
-  saleContentId: Int!
-  storageContentId: Int!
-  buyPrice: Decimal!
-  count: Int!
-  purchaseDatetime: DateTime!
-}
-
-type SaleCreated {
-  sale: Sale!
-}
-
-type SaleDeleted {
-  sale: Sale!
-}
-
-type SaleMutations {
-  create(input: CreateSaleInput!): Sale! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  update(input: UpdateSaleInput!): Sale! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  delete(input: DeleteSaleInput!): UUID! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
-type SaleQueries {
-  byId(id: UUID!): Sale @lookup @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  byTransactionId(transactionId: UUID!): Sale! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  list(input: GetSalesInput!): [Sale!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
-enum SaleState {
-  DRAFT
-  COMPLETED
-  DELETED
-}
-
-type SaleUpdated {
-  sale: Sale!
-}
-
-type SchemaDependency {
-  entityName: String!
-  fieldName: String
-}
-
-enum SchemaValueType {
-  STRING
-  BOOLEAN
-  INTEGER
-  NUMBER
-  ENUM
-  ARRAY
-  OBJECT
-}
-
-type SearchCatalogueSectionItemOfCatalogueCandidate {
-  item: CatalogueCandidate!
-  highlights: Highlights
-}
-
-type SearchCatalogueSectionItemOfProduct {
-  item: Product!
-  highlights: Highlights
-}
-
-type SearchCatalogueSectionOfCatalogueCandidate {
-  items: [SearchCatalogueSectionItemOfCatalogueCandidate!]!
-  total: Long!
-}
-
-type SearchCatalogueSectionOfProduct {
-  items: [SearchCatalogueSectionItemOfProduct!]!
-  total: Long!
+input SearchCatalogueCandidateSortBy {
+  argument: String
+  field: SearchCatalogueCandidateSortField!
+  isDescending: Boolean!
 }
 
 input SearchCharacteristicsInput {
+  pagination: PaginationInput!
   searchTerm: String
   sortBy: [CharacteristicSortBy!]
+}
+
+input SearchDeliverySchedulesInput {
   pagination: PaginationInput!
+  storageCode: String
+  suppliers: [Supplier!]!
 }
 
 input SearchDocumentsInput {
-  requesterId: UUID
   documentSystemName: String
   pagination: PaginationInput!
+  requesterId: UUID
   sortBy: [DocumentGenerationRequestSortBy!]
 }
 
-input SearchMarkupGroupsInput {
-  searchTerm: String
+input SearchJobSchedulesInput {
+  jobSystemNames: [String!]!
+  nextRunFrom: DateTime
+  nextRunTo: DateTime
   pagination: PaginationInput!
+  sortBy: [JobScheduleSortBy!]
 }
 
-enum SearchMatchType {
-  EXACT
-  STARTS_WITH
-  CONTAINS
-  FUZZY
+input SearchJobsInput {
+  includeSteps: Boolean
+  kinds: [JobKind!]
+  pagination: PaginationInput!
+  sortBy: [JobSortBy!]
+  statuses: [JobStatus!]!
+  systemNames: [String!]!
+}
+
+input SearchMarkupGroupsInput {
+  pagination: PaginationInput!
+  searchTerm: String
 }
 
 input SearchNumericRangeInput {
@@ -1773,45 +2520,9 @@ input SearchNumericRangeInput {
 }
 
 input SearchProductGroupsInput {
+  pagination: PaginationInput!
   searchTerm: String
   sortBy: [ProductGroupSortBy!]
-  pagination: PaginationInput!
-}
-
-enum SearchTarget {
-  PRODUCTS
-  CATALOGUE_CANDIDATES
-}
-
-input SearchUsersInput {
-  searchTerm: String!
-  roles: [String!]
-  pagination: PaginationInput!
-}
-
-input SendNotificationInput {
-  userId: UUID!
-  message: String!
-}
-
-input SetProductSizeInput {
-  productId: Int!
-  length: Decimal!
-  width: Decimal!
-  height: Decimal!
-  unit: DimensionUnit!
-}
-
-input SetProductWeightInput {
-  productId: Int!
-  weight: Decimal!
-  unit: WeightUnit!
-}
-
-type SortBy {
-  argument: String
-  field: String!
-  isDescending: Boolean!
 }
 
 input SearchProductSortBy {
@@ -1820,35 +2531,227 @@ input SearchProductSortBy {
   isDescending: Boolean!
 }
 
-enum SearchProductSortField {
-  HEIGHT
-  ID
-  LENGTH
-  PRODUCER_ID
-  SKU
-  """Accepts optional argument of type String."""
-  STOCK
-  VOLUME
-  WEIGHT
-  WIDTH
+input SearchUsersInput {
+  pagination: PaginationInput!
+  roles: [String!]
+  searchTerm: String!
 }
 
-input SearchCatalogueCandidateSortBy {
+input SendNotificationInput {
+  message: String!
+  userId: UUID!
+}
+
+input SetProductSizeInput {
+  height: Decimal!
+  length: Decimal!
+  productId: Int!
+  unit: DimensionUnit!
+  width: Decimal!
+}
+
+input SetProductWeightInput {
+  productId: Int!
+  unit: WeightUnit!
+  weight: Decimal!
+}
+
+input StorageContentSortBy {
   argument: String
-  field: SearchCatalogueCandidateSortField!
+  field: StorageContentSortField!
   isDescending: Boolean!
 }
 
-enum SearchCatalogueCandidateSortField {
-  ID
-  PRODUCER_ID
-  SKU
+input StorageContentsSearchInput {
+  pagination: PaginationInput!
+  productId: Int
+  showZeroCount: Boolean!
+  sortBy: [StorageContentSortBy!]
+  storageCode: String
 }
 
-input DocumentGenerationRequestSortBy {
-  argument: String
-  field: DocumentGenerationRequestSortField!
-  isDescending: Boolean!
+input TransactionCursorValueInput {
+  id: UUID!
+  transactionDate: DateTime!
+}
+
+input UpdateDeliveryScheduleInput {
+  arrivalTime: LocalTime!
+  days: [DayOfWeek!]!
+  storageCode: String!
+  supplier: Supplier!
+}
+
+input UpdateJobScheduleInput {
+  cron: GqlPatchFieldOfStringInput
+  description: GqlPatchFieldOfStringInput
+  enabled: GqlPatchFieldOfBooleanInput
+  inputState: GqlPatchFieldOfStringInput
+  maxAttempts: GqlPatchFieldOfInt32Input
+  name: GqlPatchFieldOfStringInput
+  scheduleId: UUID!
+}
+
+input UpdateOrganizationFinancialProfileInput {
+  minimalAllowedBalance: GqlPatchFieldOfDecimalInput
+  organizationId: UUID!
+}
+
+input UpdateOrganizationInput {
+  isHidden: GqlPatchFieldOfBooleanInput
+  name: GqlPatchFieldOfStringInput
+  organizationId: UUID!
+}
+
+input UpdatePurchaseInput {
+  comment: String
+  contents: [EditPurchaseContentInput!]!
+  currencyId: Int!
+  purchaseDateTime: DateTime!
+  purchaseId: UUID!
+}
+
+input UpdateSaleInput {
+  comment: String
+  contents: [EditSaleContentInput!]!
+  currencyId: Int!
+  forcePayment: Boolean
+  rowVersion: UnsignedInt!
+  saleDateTime: DateTime!
+  saleId: UUID!
+}
+
+input UpsertCharacteristicInput {
+  id: Int
+  name: String!
+}
+
+input UpsertMarkupGroupInput {
+  currencyId: Int!
+  id: Int
+  name: String
+  ranges: [UpsertMarkupRangeInput!]!
+}
+
+input UpsertMarkupRangeInput {
+  markup: Decimal!
+  rangeEnd: Decimal!
+  rangeStart: Decimal!
+}
+
+input UpsertNotificationPreferenceInput {
+  channelName: String!
+  isEnabled: Boolean!
+}
+
+input UpsertNotificationPreferencesInput {
+  preferences: [UpsertNotificationPreferenceInput!]!
+}
+
+input UpsertOrderInput {
+  currencyId: Int!
+  id: UUID
+  items: [UpsertOrderItemInput!]!
+  organizationId: UUID!
+  rowVersion: UnsignedInt
+  storageCode: String
+  userId: UUID
+}
+
+input UpsertOrderItemInput {
+  count: Int!
+  discountedPrice: Decimal
+  id: Int
+  productId: Int!
+  unitPrice: Decimal
+}
+
+input UpsertPriceApplierInput {
+  dslLogic: String
+  name: String
+  states: [UpsertPriceApplierStateInput!]!
+  systemName: String!
+}
+
+input UpsertPriceApplierStateInput {
+  enabled: Boolean!
+  order: Int
+  usage: PriceOfferSourceType!
+}
+
+input UpsertProductCharacteristicInput {
+  characteristicId: Int!
+  productId: Int!
+  value: String!
+}
+
+input UpsertProductGroupInput {
+  id: Int
+  name: String!
+}
+
+input UpsertRoleInput {
+  description: String
+  name: String!
+}
+
+input UserEmailInput {
+  email: String!
+  userId: UUID!
+}
+
+input UserInfoInput {
+  description: String
+  name: String!
+  surname: String!
+}
+
+input UserPermissionsInput {
+  permissions: [String!]!
+  userId: UUID!
+}
+
+input UserRolesInput {
+  roles: [String!]!
+  userId: UUID!
+}
+
+"Defines when a policy shall be executed."
+enum ApplyPolicy {
+  "Before the resolver was executed."
+  BEFORE_RESOLVER
+  "After the resolver was executed."
+  AFTER_RESOLVER
+  "The policy is applied in the validation step before the execution."
+  VALIDATION
+}
+
+enum CandidateMappingStatus {
+  UNMAPPED
+  MAPPED
+  ALL
+}
+
+enum CharacteristicSortField {
+  ID
+  NAME
+  NORMALIZED_NAME
+}
+
+enum DayOfWeek {
+  SUNDAY
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+}
+
+enum DimensionUnit {
+  MILLIMETER
+  CENTIMETER
+  METER
 }
 
 enum DocumentGenerationRequestSortField {
@@ -1861,10 +2764,77 @@ enum DocumentGenerationRequestSortField {
   REQUEST_ID
 }
 
-input OrderSortBy {
-  argument: String
-  field: OrderSortField!
-  isDescending: Boolean!
+enum DocumentType {
+  PDF
+  EXCEL
+  HTML
+  DOCX
+}
+
+enum EmailType {
+  PERSONAL
+  WORK
+  UNKNOWN
+}
+
+enum HistoryOperation {
+  CREATE
+  UPDATE
+  DELETE
+}
+
+enum InputControlType {
+  UPLOAD_FILE
+  TEXT_FIELD
+  DATE_PICKER
+  ENTITY_SELECTOR
+  ENUM_SELECTOR
+  NAMED_OBJECT_SELECTOR
+  MONTH_PICKER
+}
+
+enum JobKind {
+  SINGLE_RUN
+  MULTI_STEP
+}
+
+enum JobScheduleSortField {
+  ENABLED
+  ID
+  JOB_SYSTEM_NAME
+  LAST_QUEUED_AT
+  NAME
+  NEXT_RUN_AT
+}
+
+enum JobSortField {
+  CREATED_AT
+  ID
+  STATUS
+  UPDATED_AT
+}
+
+enum JobStatus {
+  PENDING
+  LOCKED
+  PROCESSING
+  FAILED
+  SUCCEEDED
+  CANCELLATION_REQUESTED
+  CANCELLED
+  WAITING
+  BLOCKED
+}
+
+enum LogicalOperation {
+  AND
+  OR
+}
+
+enum OrderFulfillmentStatus {
+  NONE
+  PARTIAL
+  FULL
 }
 
 enum OrderSortField {
@@ -1877,10 +2847,23 @@ enum OrderSortField {
   UPDATED_AT
 }
 
-input OrganizationSortBy {
-  argument: String
-  field: OrganizationSortField!
-  isDescending: Boolean!
+enum OrderSource {
+  MANUAL
+  ONLINE
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+enum OrganizationRole {
+  OWNER
+  ADMIN
+  MANAGER
+  MEMBER
 }
 
 enum OrganizationSortField {
@@ -1891,10 +2874,52 @@ enum OrganizationSortField {
   TYPE
 }
 
-input ProductSortBy {
-  argument: String
-  field: ProductSortField!
-  isDescending: Boolean!
+enum OrganizationType {
+  INDIVIDUAL
+  BUSINESS
+  SYSTEM
+}
+
+enum PhoneType {
+  MOBILE
+  WORK
+  HOME
+  UNKNOWN
+}
+
+enum PriceOfferSource {
+  OUR_WAREHOUSE
+  ARMTEK
+  FAVORITE_PARTS
+  TMTR
+}
+
+enum PriceOfferSourceType {
+  SUPPLIER
+  OUR_WAREHOUSE
+}
+
+enum PriceOrigin {
+  NONE
+  PRICING_SERVICE
+  MANUAL
+}
+
+enum ProductGroupSortField {
+  ID
+  NAME
+  NORMALIZED_NAME
+}
+
+enum ProductLinkageType {
+  SINGLE_CROSS
+  FULL_CROSS
+  FULL_LEFT_TO_RIGHT_CROSS
+  FULL_RIGHT_TO_LEFT_CROSS
+}
+
+enum ProductPriceOptionSortField {
+  SCORE
 }
 
 enum ProductSortField {
@@ -1904,55 +2929,8 @@ enum ProductSortField {
   POPULARITY
   PRODUCER_NAME
   SKU
-  """Accepts optional argument of type String."""
+  "Accepts optional argument of type String."
   STOCK
-}
-
-input SaleContentSortBy {
-  argument: String
-  field: SaleContentSortField!
-  isDescending: Boolean!
-}
-
-enum SaleContentSortField {
-  DISCOUNTED_PRICE
-  """Requires argument of type Guid."""
-  ORGANIZATION_MATCH
-  ORIGINAL_PRICE
-  QUANTITY
-  SALE_CONTENT_ID
-  SALE_DATE
-  STORAGE_CODE
-}
-
-input CharacteristicSortBy {
-  argument: String
-  field: CharacteristicSortField!
-  isDescending: Boolean!
-}
-
-enum CharacteristicSortField {
-  ID
-  NAME
-  NORMALIZED_NAME
-}
-
-input ProductGroupSortBy {
-  argument: String
-  field: ProductGroupSortField!
-  isDescending: Boolean!
-}
-
-enum ProductGroupSortField {
-  ID
-  NAME
-  NORMALIZED_NAME
-}
-
-input PurchaseSortBy {
-  argument: String
-  field: PurchaseSortField!
-  isDescending: Boolean!
 }
 
 enum PurchaseSortField {
@@ -1961,10 +2939,15 @@ enum PurchaseSortField {
   TOTAL_SUM
 }
 
-input SaleSortBy {
-  argument: String
-  field: SaleSortField!
-  isDescending: Boolean!
+enum SaleContentSortField {
+  DISCOUNTED_PRICE
+  "Requires argument of type Guid."
+  ORGANIZATION_MATCH
+  ORIGINAL_PRICE
+  QUANTITY
+  SALE_CONTENT_ID
+  SALE_DATE
+  STORAGE_CODE
 }
 
 enum SaleSortField {
@@ -1973,10 +2956,51 @@ enum SaleSortField {
   TOTAL_SUM
 }
 
-input StorageContentSortBy {
-  argument: String
-  field: StorageContentSortField!
-  isDescending: Boolean!
+enum SaleState {
+  DRAFT
+  COMPLETED
+  DELETED
+}
+
+enum SchemaValueType {
+  STRING
+  BOOLEAN
+  INTEGER
+  NUMBER
+  ENUM
+  ARRAY
+  OBJECT
+}
+
+enum SearchCatalogueCandidateSortField {
+  ID
+  PRODUCER_ID
+  SKU
+}
+
+enum SearchMatchType {
+  EXACT
+  STARTS_WITH
+  CONTAINS
+  FUZZY
+}
+
+enum SearchProductSortField {
+  HEIGHT
+  ID
+  LENGTH
+  PRODUCER_ID
+  SKU
+  "Accepts optional argument of type String."
+  STOCK
+  VOLUME
+  WEIGHT
+  WIDTH
+}
+
+enum SearchTarget {
+  PRODUCTS
+  CATALOGUE_CANDIDATES
 }
 
 enum StorageContentSortField {
@@ -1990,77 +3014,9 @@ enum StorageContentSortField {
   STORAGE_CODE
 }
 
-input ProductPriceOptionSortBy {
-  argument: String
-  field: ProductPriceOptionSortField!
-  isDescending: Boolean!
-}
-
-enum ProductPriceOptionSortField {
-  SCORE
-}
-
-type Storage {
-  description: String @cost(weight: "10")
-  location: String @cost(weight: "10")
-  type: StorageType! @cost(weight: "10")
-  code: String!
-}
-
-type StorageContent {
-  currency: Currency! @cost(weight: "10")
-  id: Int!
-  count: Int!
-  buyPrice: Decimal!
-  purchaseDatetime: DateTime!
-  rowVersion: UnsignedInt!
-  storage: Storage!
-  product: Product!
-}
-
-type StorageContentMutations {
-  add(input: AddStorageContentInput!): Boolean! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  edit(items: [EditStorageContentInput!]!): Boolean! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  setToZero(contentId: Int!, rowVersion: UnsignedInt!): Boolean! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
-type StorageContentQueries {
-  search(input: StorageContentsSearchInput!): [StorageContent!]! @authorize(policy: "GraphQL.Permission.Any") @cost(weight: "10")
-}
-
-input StorageContentsSearchInput {
-  productId: Int
-  storageCode: String
-  sortBy: [StorageContentSortBy!]
-  pagination: PaginationInput!
-  showZeroCount: Boolean!
-}
-
-type StorageMutations {
-  create(input: CreateStorageInput!): Storage! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  edit(code: String!, input: PatchStorageInput!): Storage! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  delete(code: String!): Boolean! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
-type StorageQueries {
-  byCode(code: String!): Storage @lookup @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  list(input: GetStoragesInput!): [Storage!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
 enum StorageType {
   WAREHOUSE
   SUPPLIER_STORAGE
-}
-
-type Subscription {
-  onJobUpdated: JobUpdated!
-  onNotificationCreated: NotificationCreated! @eventStream(message: "notification { id }") @authorize(policy: "GraphQL.Permission.All")
-  onPurchaseCreated: PurchaseCreated! @eventStream(message: "purchase { id }") @authorize(policy: "GraphQL.Permission.All")
-  onPurchaseUpdated: PurchaseUpdated! @eventStream(message: "purchase { id }") @authorize(policy: "GraphQL.Permission.All")
-  onPurchaseDeleted: PurchaseDeleted! @eventStream(message: "purchaseId") @authorize(policy: "GraphQL.Permission.All")
-  onSaleCreated: SaleCreated! @eventStream(message: "sale { id }") @authorize(policy: "GraphQL.Permission.All")
-  onSaleUpdated: SaleUpdated! @eventStream(message: "sale { id }") @authorize(policy: "GraphQL.Permission.All")
-  onSaleDeleted: SaleDeleted! @eventStream(message: "sale { id }") @authorize(policy: "GraphQL.Permission.All")
 }
 
 enum Supplier {
@@ -2069,57 +3025,15 @@ enum Supplier {
   TMTR
 }
 
-type SupplierProduct {
-  crosses: [SupplierProduct!]! @cost(weight: "10")
-  id: Int! @shareable
-  sku: String!
-  producer: String!
-  candidateId: UUID
-  supplier: Supplier!
-  names: [SupplierProductName!]!
-}
-
-type SupplierProductName {
-  id: Int! @shareable
-  supplierProductId: Int!
-  name: String!
-}
-
 enum SystemTransactionDirection {
   USER_TO_SYSTEM
   SYSTEM_TO_USER
 }
 
-type Transaction {
-  amount: Decimal! @cost(weight: "10")
-  transactionDate: DateTime! @cost(weight: "10")
-  type: TransactionType! @cost(weight: "10")
-  sourceType: TransactionSourceType! @cost(weight: "10")
-  sender: Organization! @cost(weight: "10")
-  receiver: Organization! @cost(weight: "10")
-  currency: Currency! @cost(weight: "10")
-  isCompleted: Boolean! @cost(weight: "10")
-  isReversed: Boolean! @cost(weight: "10")
-  reversedAt: DateTime @cost(weight: "10")
-  reversedBy: User @cost(weight: "10")
-  sale: Sale @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  purchase: Purchase @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  id: UUID!
-}
-
-input TransactionCursorValueInput {
-  id: UUID!
-  transactionDate: DateTime!
-}
-
-type TransactionMutations {
-  create(input: CreateTransactionInput!): Transaction! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  reverse(input: ReverseTransactionInput!): Transaction! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
-type TransactionQueries {
-  byId(id: UUID!): Transaction @lookup @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  list(input: GetTransactionsInput!): [Transaction!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
+enum TimeGranularity {
+  DAY
+  MONTH
+  YEAR
 }
 
 enum TransactionSourceType {
@@ -2136,255 +3050,57 @@ enum TransactionType {
   ADJUSTMENT
 }
 
-"The `UUID` scalar type represents a Universally Unique Identifier (UUID) as defined by RFC 9562."
-scalar UUID @specifiedBy(url: "https://scalars.graphql.org/chillicream/uuid.html")
-
-"The `UnsignedInt` scalar type represents an unsigned 32-bit integer."
-scalar UnsignedInt @specifiedBy(url: "https://scalars.graphql.org/chillicream/unsigned-int.html")
-
-input UpdateOrganizationFinancialProfileInput {
-  organizationId: UUID!
-  minimalAllowedBalance: GqlPatchFieldOfDecimalInput
-}
-
-input UpdateOrganizationInput {
-  organizationId: UUID!
-  name: GqlPatchFieldOfStringInput
-  isHidden: GqlPatchFieldOfBooleanInput
-}
-
-input UpdatePurchaseInput {
-  purchaseId: UUID!
-  currencyId: Int!
-  purchaseDateTime: DateTime!
-  contents: [EditPurchaseContentInput!]!
-  comment: String
-}
-
-input UpdateSaleInput {
-  saleId: UUID!
-  rowVersion: UnsignedInt!
-  currencyId: Int!
-  saleDateTime: DateTime!
-  contents: [EditSaleContentInput!]!
-  comment: String
-  forcePayment: Boolean
-}
-
-type UploadMutations {
-  createRequest(input: CreateUploadRequestInput!): String! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  complete(fileName: String!): Boolean! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
-type UploadQueries {
-  list(input: GetUploadsInput!): UploadedFilesPage! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
-type UploadedFile {
-  key: String!
-  size: Long!
-  lastModified: DateTime
-  fullPath: String!
-}
-
-type UploadedFilesPage {
-  files: [UploadedFile!]!
-  nextCursor: String
-  hasMore: Boolean!
-}
-
-input UpsertCharacteristicInput {
-  id: Int
-  name: String!
-}
-
-input UpsertMarkupGroupInput {
-  id: Int
-  name: String
-  currencyId: Int!
-  ranges: [UpsertMarkupRangeInput!]!
-}
-
-input UpsertMarkupRangeInput {
-  rangeStart: Decimal!
-  rangeEnd: Decimal!
-  markup: Decimal!
-}
-
-input UpsertNotificationPreferenceInput {
-  channelName: String!
-  isEnabled: Boolean!
-}
-
-input UpsertNotificationPreferencesInput {
-  preferences: [UpsertNotificationPreferenceInput!]!
-}
-
-input UpsertOrderInput {
-  id: UUID
-  rowVersion: UnsignedInt
-  organizationId: UUID!
-  userId: UUID
-  currencyId: Int!
-  items: [UpsertOrderItemInput!]!
-}
-
-input UpsertOrderItemInput {
-  id: Int
-  productId: Int!
-  count: Int!
-  unitPrice: Decimal
-}
-
-input UpsertPriceApplierInput {
-  systemName: String!
-  name: String
-  dslLogic: String
-  states: [UpsertPriceApplierStateInput!]!
-}
-
-input UpsertPriceApplierStateInput {
-  usage: PriceOfferSourceType!
-  order: Int
-  enabled: Boolean!
-}
-
-input UpsertProductCharacteristicInput {
-  productId: Int!
-  characteristicId: Int!
-  value: String!
-}
-
-input UpsertProductGroupInput {
-  id: Int
-  name: String!
-}
-
-input UpsertRoleInput {
-  name: String!
-  description: String
-}
-
-type User {
-  userName: String! @cost(weight: "10")
-  normalizedUserName: String! @cost(weight: "10")
-  createdAt: DateTime! @cost(weight: "10")
-  updatedAt: DateTime! @cost(weight: "10")
-  twoFactorEnabled: Boolean! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  lockoutEnd: DateTime @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  accessFailedCount: Int! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  lastLoginAt: DateTime @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  info: UserInfo @cost(weight: "10")
-  emails: [UserEmail!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  phones: [UserPhone!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  roles: [Role!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  permissions: [Permission!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  id: UUID! @shareable
-}
-
-type UserEmail {
-  email: String!
-  confirmed: Boolean!
-  emailType: EmailType!
-  isPrimary: Boolean!
-  confirmedAt: DateTime
-  createdAt: DateTime!
-  updatedAt: DateTime!
-}
-
-input UserEmailInput {
-  userId: UUID!
-  email: String!
-}
-
-type UserInfo {
-  name: String!
-  surname: String!
-  description: String
-}
-
-input UserInfoInput {
-  name: String!
-  surname: String!
-  description: String
-}
-
-type UserMutations {
-  create(input: CreateUserInput!): User! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  editInfo(input: EditUserInfoInput!): User! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  addEmail(input: AddUserEmailInput!): User! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  removeEmail(input: UserEmailInput!): User! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  requestEmailVerification(input: UserEmailInput!): Boolean! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  makeEmailPrimary(input: UserEmailInput!): User! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  addRoles(input: UserRolesInput!): User! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  removeRoles(input: UserRolesInput!): User! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  addPermissions(input: UserPermissionsInput!): User! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  removePermissions(input: UserPermissionsInput!): User! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  requestMyEmailVerification(email: String!): Boolean! @authorize @cost(weight: "10")
-  makeMyEmailPrimary(email: String!): User! @authorize @cost(weight: "10")
-}
-
-input UserPermissionsInput {
-  userId: UUID!
-  permissions: [String!]!
-}
-
-type UserPhone {
-  number: String!
-  type: PhoneType!
-  isConfirmed: Boolean!
-  isPrimary: Boolean!
-}
-
-type UserQueries {
-  byId(id: UUID!): User @lookup @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  list(input: GetUsersInput!): [User!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-  search(input: SearchUsersInput!): [User!]! @authorize(policy: "GraphQL.Permission.All") @cost(weight: "10")
-}
-
-input UserRolesInput {
-  userId: UUID!
-  roles: [String!]!
-}
-
 enum WeightUnit {
   GRAM
   KILOGRAM
   TONNE
 }
 
-"The authorize directive."
+"The `Any` scalar type represents any valid GraphQL value."
+scalar Any @specifiedBy(url: "https://scalars.graphql.org/chillicream/any.html")
+
+"The `DateTime` scalar type represents a date and time with time zone offset information."
+scalar DateTime
+  @specifiedBy(url: "https://scalars.graphql.org/chillicream/date-time.html")
+
+"The `Decimal` scalar type represents a decimal floating-point number with high precision."
+scalar Decimal
+  @specifiedBy(url: "https://scalars.graphql.org/chillicream/decimal.html")
+
+"The `LocalDate` scalar type represents a date without time or time zone information."
+scalar LocalDate
+  @specifiedBy(url: "https://scalars.graphql.org/chillicream/local-date.html")
+
+"The `LocalTime` scalar type represents a time of day without date or time zone information."
+scalar LocalTime
+  @specifiedBy(url: "https://scalars.graphql.org/chillicream/local-time.html")
+
+"The `Long` scalar type represents a signed 64-bit integer."
+scalar Long
+  @specifiedBy(url: "https://scalars.graphql.org/chillicream/long.html")
+
+"The `UnsignedInt` scalar type represents an unsigned 32-bit integer."
+scalar UnsignedInt
+  @specifiedBy(url: "https://scalars.graphql.org/chillicream/unsigned-int.html")
+
+"The `UUID` scalar type represents a Universally Unique Identifier (UUID) as defined by RFC 9562."
+scalar UUID
+  @specifiedBy(url: "https://scalars.graphql.org/chillicream/uuid.html")
+
 directive @authorize(
-  "The name of the authorization policy that determines access to the annotated resource."
-  policy: String
-  "Roles that are allowed to access the annotated resource."
-  roles: [String!]
-  "Defines when the authorize directive shall be applied. By default the authorize directive is applied before the resolver is executed."
   apply: ApplyPolicy! = BEFORE_RESOLVER
+  policy: String
+  roles: [String!]
 ) repeatable on OBJECT | FIELD_DEFINITION
 
-"The purpose of the `cost` directive is to define a `weight` for GraphQL types, fields, and arguments. Static analysis can use these weights when calculating the overall cost of a query or response."
-directive @cost(
-  "The `weight` argument defines what value to add to the overall cost for every appearance, or possible appearance, of a type, field, argument, etc."
-  weight: String!
-) on SCALAR | OBJECT | FIELD_DEFINITION | ARGUMENT_DEFINITION | ENUM | INPUT_FIELD_DEFINITION
+directive @cost(weight: String!) on
+  | SCALAR
+  | OBJECT
+  | FIELD_DEFINITION
+  | ARGUMENT_DEFINITION
+  | ENUM
+  | INPUT_FIELD_DEFINITION
 
-directive @eventStream(message: FieldSelectionSet!, topics: [String!], broker: String) on FIELD_DEFINITION
-
-"""
-The @is directive is utilized on lookup fields to describe how the arguments
-can be mapped from the entity type that the lookup field resolves.
-"""
-directive @is(
-  "The field selection map syntax."
-  field: FieldSelectionMap!
-) on ARGUMENT_DEFINITION
-
-"""
-The @lookup directive is used within a source schema to specify output fields
-that can be used by the distributed GraphQL executor to resolve an entity by
-a stable key.
-"""
-directive @lookup on FIELD_DEFINITION
-
-directive @shareable repeatable on OBJECT | FIELD_DEFINITION
+directive @defer(if: Boolean = true, label: String) on
+  | FRAGMENT_SPREAD
+  | INLINE_FRAGMENT

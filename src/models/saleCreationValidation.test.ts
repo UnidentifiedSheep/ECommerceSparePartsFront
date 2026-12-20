@@ -3,7 +3,7 @@ import { saleCreationIssue, type SaleCreationValidationInput } from './saleCreat
 
 const valid = (): SaleCreationValidationInput => ({
   buyerSelected: true, buyerMemberSelected: true, currencyId: 1, storageCode: 'MAIN', date: '2026-11-12T11:00:00.000',
-  stockLoading: false, stockLoadFailed: false, importing: false,
+  stockLoading: false, stockLoadFailed: false,
   items: [{ productId: 42, count: 1, available: 10, price: 1000 }],
 })
 

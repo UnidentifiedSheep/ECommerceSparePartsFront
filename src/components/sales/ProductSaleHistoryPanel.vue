@@ -1,26 +1,10 @@
 <template>
-  <Teleport to="body" :disabled="inline">
-  <aside
+  <aside v-if="isOpen"
     class="sale-history"
-    :class="{ 'sale-history--open': isOpen, 'sale-history--inline': inline }"
-    :style="inline ? undefined : { zIndex: panelZIndex }"
+    :class="{ 'sale-history--inline': inline }"
     :aria-label="canRecommend ? t('sales.recommendation.panelTitle') : t('sales.history.title')"
   >
-    <button
-      v-if="!isOpen"
-      type="button"
-      class="sale-history__toggle"
-      :aria-label="t('sales.history.open')"
-      :title="t('sales.history.open')"
-      @click="isOpen = true"
-    >
-      <el-icon>
-        <ArrowLeft />
-      </el-icon>
-      <span>{{ t('sales.history.show') }}</span>
-    </button>
-
-    <div v-if="isOpen" class="sale-history__content">
+    <div class="sale-history__content">
       <header class="sale-history__header">
         <div class="min-w-0">
           <div class="sale-history__title">{{ canRecommend ? t('sales.recommendation.panelTitle') : t('sales.history.title') }}</div>
@@ -103,6 +87,7 @@
                 <SortableColumnHeader :label="t('common.labels.price')" field="discountedPrice" :sort-by="sortBy" :title="t('products.multiSortHint')" @toggle="sortHistory" />
                 <SortableColumnHeader :label="t('common.labels.date')" field="saleDate" :sort-by="sortBy" :title="t('products.multiSortHint')" @toggle="sortHistory" />
               </div>
+              <span v-if="!inline" class="buyer-label">{{ t('sales.buyer') }}</span>
               <div class="sale-history__details">
                 <SortableColumnHeader :label="t('common.labels.count')" field="quantity" :sort-by="sortBy" :title="t('products.multiSortHint')" @toggle="sortHistory" />
                 <span>{{ t('sales.history.buyPriceColumn') }}</span>
@@ -125,7 +110,7 @@
                 <time :datetime="entry.saleDate">{{ formatDate(entry.saleDate) }}</time>
               </span>
               <span class="sale-history__identity">
-                <span v-if="entry.product && (!readOnly || entry.productId !== product.id)" class="sale-history__entry-product" :class="{ 'is-match': matchesSku(entry) }" :title="matchesSku(entry) ? t('sales.history.sameSku') : entry.product.name">
+                <span v-if="entry.product && ((!inline && showCrosses) || entry.productId !== product.id)" class="sale-history__entry-product" :class="{ 'is-match': matchesSku(entry) }" :title="matchesSku(entry) ? t('sales.history.sameSku') : entry.product.name">
                   {{ entry.product.sku }}<span v-if="entry.product.producerName"> · {{ entry.product.producerName }}</span>
                 </span>
                 <button
@@ -158,14 +143,12 @@
       </template>
     </div>
   </aside>
-  </Teleport>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
-import { ArrowLeft, ArrowRight, Filter, Refresh } from '@element-plus/icons-vue'
-import { useZIndex } from 'element-plus'
+import { ArrowRight, Filter, Refresh } from '@element-plus/icons-vue'
 import type { ProductSearchModel } from '@/models/productSearchModel.ts'
 import {
   getProductSaleHistory,
@@ -206,8 +189,6 @@ const appliedEntryId = ref<number>()
 const recommendedPriceRef = ref<InstanceType<typeof RecommendedSalePrice>>()
 const isOpen = defineModel<boolean>({ required: true })
 const { locale, t } = useI18n()
-const { nextZIndex } = useZIndex()
-const panelZIndex = ref(nextZIndex())
 const history = ref<ProductSaleHistoryModel[]>([])
 const resultsElement = ref<HTMLElement>()
 const hasAppliedPrice = computed(() => appliedEntryId.value !== undefined && history.value.some(entry => entry.saleContentId === appliedEntryId.value && entry.discountedPrice === props.selectedPrice))
@@ -354,7 +335,7 @@ function formatDate(value: string) {
   if (Number.isNaN(date.getTime())) return value
   return new Intl.DateTimeFormat(locale.value, {
     dateStyle: 'short',
-    timeStyle: 'short',
+    timeStyle: props.inline ? 'short' : undefined,
   }).format(date)
 }
 
@@ -398,7 +379,6 @@ watch(
   ],
   ([open]) => {
     if (open && props.product) {
-      panelZIndex.value = nextZIndex()
       refresh()
     } else {
       historyDebounce.cancel()
@@ -416,20 +396,11 @@ watch(
 
 <style scoped>
 .sale-history {
-  position: fixed;
-  top: 5vh;
-  right: max(16px, calc((100vw - 1680px) / 2));
-  width: 108px;
-  height: 38px;
-  border: 1px solid var(--app-border);
-  border-radius: 6px;
+  flex: 0 0 var(--history-width, 380px);
+  min-width: 0;
+  height: 100%;
   background: var(--app-surface);
   color: var(--app-text);
-}
-.sale-history--open {
-  width: 400px;
-  height: min(884px, 90vh);
-  border-radius: 0 8px 8px 0;
 }
 .sale-history.sale-history--inline {
   position: static;
@@ -440,23 +411,6 @@ watch(
 }
 .sale-history--inline .sale-history__entry { cursor: default; }
 .sale-history.sale-history--inline .sale-history__entry:hover { background: transparent; }
-.sale-history__toggle {
-  display: flex;
-  width: 100%;
-  height: 100%;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border: 0;
-  border-radius: inherit;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-}
-.sale-history__toggle:hover { background: var(--app-surface-tinted); }
 .sale-history__content {
   display: flex;
   min-width: 0;
@@ -534,8 +488,7 @@ watch(
 }
 .sale-history__entry:hover:not(:disabled),
 .sale-history__entry.is-applied { background: var(--app-primary-soft); }
-.sale-history__entry:focus-visible,
-.sale-history__toggle:focus-visible {
+.sale-history__entry:focus-visible {
   outline: 2px solid var(--app-primary);
   outline-offset: -2px;
 }
@@ -561,14 +514,39 @@ watch(
 .sale-history__state { display: grid; place-items: center; gap: 12px; min-height: 150px; padding: 24px 16px; color: var(--app-text-muted); font-size: 13px; text-align: center; }
 .sale-history__state--error { color: var(--el-color-danger); }
 .sale-history__footer { display: grid; flex: 0 0 auto; gap: 8px; border-top: 1px solid var(--app-border); padding: 12px 16px; }
-@media (max-width: 1180px) {
-  .sale-history { right: 12px; }
-  .sale-history--open {
-    top: 12px;
-    width: min(400px, calc(100vw - 24px));
-    height: calc(100dvh - 24px);
-    border-radius: 8px;
-    box-shadow: 0 2px 8px rgb(15 23 42 / 12%);
+
+.sale-history:not(.sale-history--inline) {
+  .sale-history__content { overflow: auto; }
+  .sale-history__results { min-height: 135px; }
+  .sale-history__header { padding: 12px; }
+  .sale-history__filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 0 12px 8px; }
+  .sale-history__filters .sale-history__title { width: 100%; }
+  .sale-history__columns, .sale-history__entry {
+    grid-template-columns: minmax(0, 1fr) minmax(78px, auto) minmax(78px, auto);
+    align-items: center;
+    gap: 2px 6px;
+    min-height: 0;
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+  .sale-history__entry-head, .sale-history__details { display: contents; font-size: 12px; }
+  .sale-history__entry-head > :first-child { grid-area: 1 / 2; justify-self: end; }
+  .sale-history__entry-head > :last-child { grid-area: 1 / 1; }
+  .sale-history__details > :first-child { grid-area: 1 / 3; justify-self: end; }
+  .sale-history__details > :last-child { grid-area: 2 / 3; }
+  .sale-history__identity, .buyer-label { grid-area: 2 / 1 / 3 / 3; display: flex; gap: 3px; }
+  .sale-history__organization { text-align: left; }
+  .sale-history__identity > * { padding: 0 2px; }
+  .sale-history__price { font-size: 13px; }
+  .sale-history__footer { padding: 8px 12px; }
+}
+@media (max-width: 1199px) {
+  .sale-history:not(.sale-history--inline) {
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: 7;
+    width: min(var(--history-width, 380px), 95%);
+    box-shadow: -4px 0 14px rgb(15 23 42 / 10%);
   }
 }
 </style>

@@ -8,6 +8,7 @@ fragment SaleFields on Sale {
   comment saleDatetime totalSum rowVersion state storage { code } currency { ...OperationCurrency }
 }
 fragment SaleContentFields on SaleContent {
+  orderFulfillment @include(if: $includeOrder) { quantity maxQuantity order { id } }
   id count originalPrice discountedPrice totalSum comment
   product { id sku name producer { name } }
   details { id saleContentId storageContentId buyPrice count purchaseDatetime currency { ...OperationCurrency } }
@@ -26,7 +27,7 @@ fragment TransactionFields on Transaction {
 query ListSales($input: GetSalesInput!) { sales { list(input: $input) { ...SaleFields } } }
 query SaleById($id: UUID!) { sales { byId(id: $id) { ...SaleFields } } }
 query SaleByTransaction($transactionId: UUID!) { sales { byTransactionId(transactionId: $transactionId) { ...SaleFields } } }
-query SaleContents($id: UUID!) { sales { byId(id: $id) { id contents { ...SaleContentFields } } } }
+query SaleContents($id: UUID!, $includeOrder: Boolean!) { sales { byId(id: $id) { id contents { ...SaleContentFields } } } }
 query ListPurchases($input: GetPurchasesInput!) { purchases { list(input: $input) { ...PurchaseFields } } }
 query PurchaseById($id: UUID!) { purchases { byId(id: $id) { ...PurchaseFields } } }
 query PurchaseByTransaction($transactionId: UUID!) { purchases { byTransactionId(transactionId: $transactionId) { ...PurchaseFields } } }

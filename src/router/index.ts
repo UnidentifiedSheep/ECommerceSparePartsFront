@@ -72,6 +72,7 @@ const routes = [
         component: SalesView,
         meta: { requiresAuth: true },
       },
+      { path: '/orders', name: 'orders', component: () => import('@/views/OrdersView.vue'), meta: { requiresAuth: true } },
       { path: '/reservations', redirect: '/products' },
       {
         path: '/currencies',

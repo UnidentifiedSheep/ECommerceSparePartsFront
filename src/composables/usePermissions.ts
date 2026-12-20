@@ -12,6 +12,7 @@ export function usePermissions() {
   }
 
   return {
+    canReadOrders: computed(() => hasPermission('ORDERS_GET', 'ORDERS_GET_OWN')),
     permissions,
     hasPermission,
   }

@@ -1,23 +1,10 @@
 <template>
-  <el-dialog
-    v-model="isOpen"
-    :width="historyPanelOpen
-      ? 'min(1320px, calc(100vw - 432px))'
-      : 'min(1320px, calc(100vw - 32px))'"
-    top="5vh"
-    :class="[
-      'edit-sale-dialog',
-      { 'edit-sale-dialog--history-open': historyPanelOpen },
-    ]"
-    :before-close="closeGuard.beforeClose"
-    :show-close="false"
-  >
+  <el-dialog v-model="isOpen" class="sale-editor-dialog" width="min(1480px, 97vw)" align-center
+    :show-close="false" :before-close="closeGuard.beforeClose">
     <template #header>
       <div class="dialog-heading">
         <div class="min-w-0">
-          <div class="dialog-kicker">{{ t('sales.editKicker') }}</div>
           <h2>{{ t('sales.editTitle', { date: sale ? formatDate(sale.saleDatetime) : '' }) }}</h2>
-          <p>{{ t('sales.editDescription') }}</p>
         </div>
         <el-button :icon="Close" circle text :disabled="isSaving" @click="closeGuard.requestClose" />
       </div>
@@ -30,295 +17,67 @@
       @retry="conflict.verify"
       @reload="reloadDocument"
     />
-    <div ref="lineNavigationRoot" class="sale-dialog-body" @keydown="lineNavigation.onKeydown">
-      <aside class="sale-summary">
-        <div class="summary-total">
-          <span>{{ t('sales.payable') }}</span>
-          <strong>{{ formatCurrency(saleTotal, selectedCurrency?.currencySign) }}</strong>
-        </div>
-
-        <div class="summary-grid">
-          <div>
-            <span>{{ t('sales.itemLines') }}</span>
-            <strong>{{ form.items.length }}</strong>
-          </div>
-          <div>
-            <span>{{ t('sales.products') }}</span>
-            <strong>{{ totalItemCount }}</strong>
-          </div>
-          <div>
-            <span>{{ t('sales.documentDiscount') }}</span>
-            <strong>{{ formatCurrency(totalDiscount, selectedCurrency?.currencySign) }}</strong>
-          </div>
-          <div>
-            <span>{{ t('sales.buyer') }}</span>
-            <strong>{{ buyerName }}</strong>
-          </div>
-        </div>
-
-      </aside>
-
-      <el-form :disabled="isSaving || reloadingDocument" label-position="top" class="sale-form">
-        <section class="sale-section sale-section--main">
-          <div class="section-header">
-            <div>
-              <div class="section-title">{{ t('sales.parameters') }}</div>
-              <div class="section-subtitle">{{ t('sales.editParametersHint') }}</div>
-            </div>
-          </div>
-
-          <div class="form-grid">
-            <el-form-item :label="t('sales.buyer')" class="span-4">
-              <el-input :model-value="buyerName" disabled />
-            </el-form-item>
-
-            <el-form-item :label="t('sales.writeOffStorage')" class="span-4">
-              <el-input :model-value="sale?.storageCode ?? ''" disabled />
-            </el-form-item>
-
-            <el-form-item :label="t('sales.saleDate')" class="span-4">
-              <el-date-picker
-                v-model="form.saleDateTime"
-                type="datetime"
-                value-format="YYYY-MM-DDTHH:mm:ss.SSS"
-                class="w-full"
-              />
-            </el-form-item>
-
-            <el-form-item :label="t('common.labels.currency')" class="span-6">
-              <el-select v-model="form.currencyId" class="w-full" :placeholder="t('sales.selectCurrency')">
-                <el-option
-                  v-for="currency in currencies"
-                  :key="currency.id"
-                  :label="`${currency.name} (${currency.currencySign})`"
-                  :value="currency.id"
-                />
-              </el-select>
-            </el-form-item>
-
-            <el-form-item :label="t('sales.saleDiscount')" class="span-6 sale-discount-field">
-              <div class="discount-control">
-                <div class="discount-editor">
-                  <el-input-number
-                    v-if="isDiscountEditing"
-                    v-model="discountDraftPercent"
-                    :min="0"
-                    :max="99"
-                    :precision="2"
-                    :controls="false"
-                    class="discount-percent-input"
-                    @blur="commitSaleDiscount"
-                    @keyup.enter="commitSaleDiscount"
-                  />
-                  <button
-                    v-else
-                    type="button"
-                    class="discount-value"
-                    :class="{ 'discount-value--custom': hasCustomSaleDiscount }"
-                    @click="startEditSaleDiscount"
-                  >
-                    {{ saleDiscountText }}
-                  </button>
-                  <el-tooltip
-                    v-if="isDiscountEditing && hasCustomSaleDiscount"
-                    :content="t('sales.resetSaleDiscount')"
-                    placement="top"
-                  >
-                    <el-button
-                      :icon="RefreshRight"
-                      circle
-                      text
-                      @mousedown.prevent
-                      @click="resetSaleDiscount"
-                    />
-                  </el-tooltip>
-                </div>
-                <div class="discount-apply-all">
-                  <span>{{ t('sales.forAll') }}</span>
-                  <el-switch
-                    v-model="form.applySaleDiscountToAll"
-                    size="small"
-                  />
-                </div>
-              </div>
-            </el-form-item>
-
-            <el-form-item :label="t('common.labels.comment')" class="span-12">
-              <el-input v-model="form.comment" type="textarea" :rows="2" :placeholder="t('sales.saleCommentPlaceholder')" />
-            </el-form-item>
-          </div>
-        </section>
-
-        <section class="sale-section document-positions">
-          <div class="section-header">
-            <div>
-              <div class="section-title">{{ t('sales.salePositions') }}</div>
-              <div class="section-subtitle">{{ itemsSummary }}</div>
-            </div>
-            <el-button data-add-product :icon="Plus" type="primary" @click="productSelectorOpen = true">
-              {{ t('sales.addProduct') }}
-            </el-button>
-          </div>
-
-          <div v-if="form.items.length === 0" class="empty-items">
-            <div class="text-base font-semibold text-slate-900">{{ t('sales.noPositions') }}</div>
-            <div class="mt-1 text-sm text-slate-500">{{ t('sales.editNoPositionsHint') }}</div>
-          </div>
-
-          <div v-else class="items-list">
-            <article
-              v-for="(item, index) in form.items"
-              :key="item.id ?? `new-${index}`"
-              class="sale-item"
-              :data-line-index="index"
-              :class="{
-                'sale-item--selected': selectedHistoryItemIndex === index,
-                'sale-item--draft': item.id == null,
-              }"
-              @click="selectHistoryItem(index)"
-            >
-              <div class="sale-item-main">
-                <div class="item-product">
-                  <div class="item-index">{{ index + 1 }}</div>
-                  <div class="min-w-0">
-                    <div class="item-product-title">
-                      <div class="truncate text-sm font-semibold text-slate-950">{{ item.product.name }}</div>
-                      <span v-if="item.id == null" class="draft-label">{{ t('sales.draftPosition') }}</span>
-                      <span
-                        v-else-if="hasDuplicateProduct(item.product.id)"
-                        class="separate-position-label"
-                      >
-                        {{ t('sales.separatePosition') }} #{{ item.id }}
-                      </span>
-                    </div>
-                    <div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                      <span class="sku-pill">{{ item.product.sku || '—' }}</span>
-                      <button
-                        type="button"
-                        class="stock-badge"
-                        :style="{ color: productStockColor(availableProductStock(item)) }"
-                        :disabled="!props.sale?.storageCode"
-                        @click="openStorageBatches(item)"
-                      >
-                        {{ t('sales.available') }}:
-                        {{ isStockLoading ? t('sales.loading') : availableProductStock(item).toLocaleString(locale) }}
-                      </button>
-                      <span>{{ t('sales.selected') }}: {{ selectedProductCount(item).toLocaleString(locale) }}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="item-controls">
-                  <label :class="{ 'item-field--error': hasStockError(item) }">
-                    <span>{{ t('common.labels.count') }}</span>
-                    <el-input-number
-                      v-model="item.count"
-                      data-line-field="count"
-                      :min="1"
-                      :precision="0"
-                      :controls="false"
-                      class="w-full"
-                    />
-                    <small v-if="hasStockError(item)" class="item-field-error">
-                      {{ t('sales.stockExceededShort') }}
-                    </small>
-                  </label>
-                  <label :class="{ 'item-field--error': item.price <= 0 }">
-                    <span>{{ t('common.labels.price') }}</span>
-                    <el-input-number v-model="item.price" data-line-field="price" :min="0" :precision="2" :controls="false" class="w-full" />
-                    <small v-if="item.price <= 0" class="item-field-error">
-                      {{ t('sales.priceRequired') }}
-                    </small>
-                  </label>
-                  <label :class="{ 'item-field--error': item.price > 0 && effectivePriceWithDiscount(item) <= 0 }">
-                    <span>{{ t('sales.priceWithDiscount') }}</span>
-                    <el-input-number
-                      v-model="item.priceWithDiscount"
-                      :min="0"
-                      :max="item.price"
-                      :precision="2"
-                      :controls="false"
-                      :disabled="item.discountMode !== 'Manual'"
-                      :placeholder="item.discountMode === 'Manual' ? t('sales.defaultPrice') : t('sales.auto')"
-                      class="w-full"
-                    />
-                    <small
-                      v-if="item.price > 0 && effectivePriceWithDiscount(item) <= 0"
-                      class="item-field-error"
-                    >
-                      {{ t('sales.priceRequired') }}
-                    </small>
-                  </label>
-                  <label>
-                    <span>{{ t('sales.amount') }}</span>
-                    <div class="item-sum">
-                      {{ formatCurrency(item.count * effectivePriceWithDiscount(item), selectedCurrency?.currencySign) }}
-                    </div>
-                  </label>
-                </div>
-              </div>
-
-              <div class="item-footer">
-                <el-input v-model="item.comment" :placeholder="t('sales.itemCommentPlaceholder')" clearable />
-                <el-radio-group
-                  v-model="item.discountMode"
-                  size="small"
-                  class="discount-mode"
-                  @change="onItemDiscountModeChange(item)"
-                >
-                  <el-radio-button label="Manual">{{ t('sales.manualPrice') }}</el-radio-button>
-                  <el-radio-button label="Sale">{{ t('sales.saleDiscount') }}</el-radio-button>
-                </el-radio-group>
-                <span v-if="itemDiscount(item) > 0" class="discount-note">
-                  {{ t('sales.itemSavings') }}:
-                  {{ formatCurrency(itemDiscount(item), selectedCurrency?.currencySign) }}
-                </span>
-                <el-dropdown trigger="click" placement="bottom-end">
-                  <el-button class="item-actions-button" :icon="MoreFilled" text />
-                  <template #dropdown>
-                    <el-dropdown-menu>
-                      <el-dropdown-item
-                        :disabled="!props.sale?.storageCode"
-                        @click="openStorageBatches(item)"
-                      >
-                        {{ t('sales.storageBatches') }}
-                      </el-dropdown-item>
-                    </el-dropdown-menu>
-                  </template>
-                </el-dropdown>
-                <el-button class="remove-item-button" :icon="Delete" text type="danger" @click.stop="removeItem(index)" />
-              </div>
-            </article>
-          </div>
-        </section>
-      </el-form>
+    <div ref="lineNavigationRoot" class="editor-root" @keydown="lineNavigation.onKeydown">
+      <SaleEditor v-if="isOpen" v-model:items="form.items" v-model:currency-id="form.currencyId"
+        v-model:date="form.saleDateTime" v-model:comment="form.comment" v-model:discount="saleDiscount"
+        v-model:apply-all="form.applySaleDiscountToAll" :currencies="currencies" :selection="selectedHistoryItemIndex"
+        :stock-loading="isStockLoading" :stock-error="hasStockError"
+        :disabled="isSaving || reloadingDocument" :locked="hasOrderItems" can-discount :has-storage="!!sale?.storageCode"
+        :stock="availableProductStock" :empty="t('sales.editNoPositionsHint')"
+        @add="productSelectorOpen = true" @select="selectHistoryItem" @remove="removeItem"
+        @batches="openStorageBatches" @mode="onItemDiscountModeChange">
+        <template #buyer><el-input :model-value="buyerName" disabled /></template>
+        <template #storage><el-input :model-value="sale?.storageCode ?? ''" disabled /></template>
+        <template #notice><small v-if="hasOrderItems" class="order-note">{{ t('orders.locked') }}</small></template>
+        <template #product="{ item }">
+          <small v-if="item.id == null">{{ t('sales.draftPosition') }}</small>
+          <small v-else-if="hasDuplicateProduct(item.product.id)">{{ t('sales.separatePosition') }} #{{ item.id }}</small>
+          <RouterLink v-if="item.fulfillment" class="source" :to="{ name: 'orders', query: { orderId: item.fulfillment.order.id } }"
+            target="_blank" rel="noopener" @click.stop>{{ t('orders.fromOrder') }} #{{ item.fulfillment.order.id.slice(-6) }} ↗</RouterLink>
+        </template>
+        <template #quantity="{ item }">
+          <small v-if="item.fulfillment" :class="{ error: overOrderLimit(item) }">
+            <template v-if="overOrderLimit(item) || !item.count || item.count === item.fulfillment.quantity">
+              {{ t('orders.limit', { count: item.fulfillment.maxQuantity }) }}
+            </template>
+            <template v-else>
+              {{ t(item.count < item.fulfillment.quantity ? 'orders.returnCount' : 'orders.issueExtra', { count: Math.abs(item.count - item.fulfillment.quantity) }) }}
+            </template>
+          </small>
+        </template>
+        <template #history="{ visible, close }">
+          <ProductSaleHistoryPanel
+            :model-value="visible" @update:model-value="close()"
+            :product="selectedHistoryItem?.product"
+            :storage-code="props.sale?.storageCode"
+            :preferred-organization-id="props.sale?.organization.id"
+            :currency-id="form.currencyId"
+            :currency-sign="selectedCurrency?.currencySign"
+            :selected-price="selectedHistoryItem ? effectivePriceWithDiscount(selectedHistoryItem) : undefined"
+            :quantity="selectedHistoryItem?.count"
+            :selection-key="selectedHistoryItemIndex ?? undefined"
+            :disabled="isSaving || reloadingDocument"
+            :read-only="!!selectedHistoryItem?.fulfillment"
+            @apply-price="applyHistoryPrice"
+            @apply-recommended-price="applyRecommendedPrice"
+          />
+        </template>
+      </SaleEditor>
     </div>
-
-    <ProductSaleHistoryPanel
-      v-if="isOpen"
-      v-model="historyPanelOpen"
-      :product="selectedHistoryItem?.product"
-      :storage-code="props.sale?.storageCode"
-      :preferred-organization-id="props.sale?.organization.id"
-      :currency-id="form.currencyId"
-      :currency-sign="selectedCurrency?.currencySign"
-      :selected-price="selectedHistoryItem ? effectivePriceWithDiscount(selectedHistoryItem) : undefined"
-      :quantity="selectedHistoryItem?.count"
-      :selection-key="selectedHistoryItemIndex ?? undefined"
-      :disabled="isSaving || reloadingDocument"
-      @apply-price="applyHistoryPrice"
-      @apply-recommended-price="applyRecommendedPrice"
-    />
 
     <template #footer>
       <div class="dialog-footer">
-        <div class="footer-total">
-          <span>{{ t('sales.payable') }}</span>
-          <strong>{{ formatCurrency(saleTotal, selectedCurrency?.currencySign) }}</strong>
+        <div class="summary">
+
+          <span>{{ itemsSummary }}</span>
         </div>
+        <div v-if="totalDiscount > 0" class="savings">
+          {{ t('sales.beforeDiscount') }} {{ formatCurrency(totalWithoutDiscount) }} · {{ t('sales.discount') }} −{{ formatCurrency(totalDiscount) }}
+        </div>
+        <strong>{{ t('orders.total') }} {{ formatCurrency(saleTotal, selectedCurrency?.code) }}</strong>
         <div class="footer-actions">
-          <el-button size="large" :disabled="isSaving" @click="closeGuard.requestClose">{{ t('common.actions.cancel') }}</el-button>
-          <el-button size="large" type="primary" :disabled="!canSave" :loading="isSaving" @click="save()">
+          <el-button :disabled="isSaving" @click="closeGuard.requestClose">{{ t('common.actions.cancel') }}</el-button>
+          <el-button type="primary" :disabled="!canSave" :loading="isSaving" @click="save()">
             {{ t('common.actions.save') }}
           </el-button>
         </div>
@@ -339,7 +98,7 @@
 <script setup lang="ts">
 import { useDialogGuard } from '@/composables/useDialogGuard'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
-import { Close, Delete, MoreFilled, Plus, RefreshRight } from '@element-plus/icons-vue'
+import { Close } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox, ElNotification } from 'element-plus'
 import ProductSelectorDialog from '@/components/selectors/ProductSelectorDialog.vue'
 import ProductSaleHistoryPanel from '@/components/sales/ProductSaleHistoryPanel.vue'
@@ -352,8 +111,9 @@ import { getProductAvailableStock, getProductsAvailableStock } from '@/services/
 import { editSale, getSale, getSaleContent, type ProductSaleHistoryModel } from '@/services/api/sales.ts'
 import DocumentChangeNotice from '@/components/common/DocumentChangeNotice.vue'
 import { useDocumentLineNavigation } from '@/composables/useDocumentLineNavigation'
-import { productStockColor } from '@/utils/productStockColor'
+import SaleEditor from './SaleEditor.vue'
 import { checkSaleEdit } from '@/services/graphql/documentEditCheck'
+import { usePermissions } from '@/composables/usePermissions'
 import { useDocumentEditConflict } from '@/composables/useDocumentEditConflict'
 import { formatLocalDateTime, toLocalDateTimeInputValue } from '@/utils/dateTime.ts'
 import { resolveDefaultCurrencyId } from '@/utils/defaultCurrency.ts'
@@ -370,6 +130,7 @@ interface EditSaleProductForm {
 }
 
 interface EditSaleItemForm {
+  fulfillment?: SaleContentModel['orderFulfillment']
   id?: number | null
   product: EditSaleProductForm
   availableStock: number
@@ -398,10 +159,10 @@ const lineNavigation = useDocumentLineNavigation(() => productSelectorOpen.value
 const lineNavigationRoot = lineNavigation.root
 const storageBatchesOpen = ref(false)
 const storageBatchesProduct = ref<EditSaleProductForm>()
-const historyPanelOpen = ref(false)
 const selectedHistoryItemIndex = ref<number | null>(null)
 const isSaving = ref(false)
 const reloadingDocument = ref(false)
+const { canReadOrders } = usePermissions()
 const conflict = useDocumentEditConflict(
   'sale',
   () => isOpen.value ? props.sale?.id : undefined,
@@ -411,8 +172,6 @@ const conflict = useDocumentEditConflict(
 )
 const isStockLoading = ref(false)
 const saleDiscount = ref(0)
-const isDiscountEditing = ref(false)
-const discountDraftPercent = ref<number>()
 const initialCountsByProductId = ref<Record<number, number>>({})
 let stockRequestId = 0
 
@@ -424,6 +183,7 @@ const form = reactive({
   items: [] as EditSaleItemForm[],
 })
 
+const hasOrderItems = computed(() => form.items.some(item => item.fulfillment))
 const selectedCurrency = computed(() => (
   props.currencies.find((currency) => currency.id === form.currencyId)
 ))
@@ -455,13 +215,6 @@ const totalItemCount = computed(() => (
   form.items.reduce((sum, item) => sum + item.count, 0)
 ))
 
-const saleDiscountText = computed(() => `${(saleDiscount.value * 100).toLocaleString(locale.value, {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2,
-})}%`)
-
-const hasCustomSaleDiscount = computed(() => Math.abs(saleDiscount.value) > 0.000001)
-
 const itemsSummary = computed(() => {
   return form.items.length === 0
     ? t('sales.addItemsHint')
@@ -477,7 +230,7 @@ const canSave = computed(() => (
   && form.items.length > 0
   && form.items.every((item) => (
     item.product.id > 0
-    && item.count > 0
+    && Number.isInteger(item.count) && item.count > 0 && !overOrderLimit(item)
     && !hasStockError(item)
     && item.price > 0
     && effectivePriceWithDiscount(item) > 0
@@ -504,6 +257,7 @@ function resetForm() {
       const priceWithDiscount = item.discountedPrice
       return {
         id: item.id,
+        fulfillment: item.orderFulfillment,
         product: {
           id: item.product.id!,
           sku: item.product.sku ?? '',
@@ -518,11 +272,8 @@ function resetForm() {
         comment: item.comment ?? '',
       }
     })
-  historyPanelOpen.value = true
   selectedHistoryItemIndex.value = form.items.length > 0 ? 0 : null
   saleDiscount.value = 0
-  isDiscountEditing.value = false
-  discountDraftPercent.value = undefined
   closeGuard.markClean()
   void loadCurrentProductStocks()
 }
@@ -572,6 +323,7 @@ async function addProduct(product: ProductSearchModel) {
       id: product.id,
       sku: product.sku,
       name: product.name,
+      producerName: product.producerName,
     },
     availableStock: storageStock,
     count: 1,
@@ -581,7 +333,6 @@ async function addProduct(product: ProductSearchModel) {
     comment: '',
   })
   selectedHistoryItemIndex.value = form.items.length - 1
-  historyPanelOpen.value = true
   applyDiscountModesToItems()
   void lineNavigation.focusQuantity(form.items.length - 1)
 }
@@ -598,7 +349,16 @@ async function loadProductStorageStock(productId: number) {
   }
 }
 
-function removeItem(index: number) {
+async function removeItem(index: number) {
+  const item = form.items[index]
+  if (item?.fulfillment) {
+    try {
+      await ElMessageBox.confirm(t('orders.removeLine', { sku: item.product.sku, count: item.fulfillment.quantity }), t('common.actions.delete'), {
+        type: 'warning', confirmButtonText: t('common.actions.delete'), cancelButtonText: t('common.actions.cancel'),
+      })
+    } catch { return }
+    if (!isOpen.value || isSaving.value || form.items[index] !== item) return
+  }
   form.items.splice(index, 1)
   if (form.items.length === 0) {
     selectedHistoryItemIndex.value = null
@@ -621,7 +381,7 @@ function selectHistoryItem(index: number) {
 
 function applyHistoryPrice(entry: ProductSaleHistoryModel) {
   const item = selectedHistoryItem.value
-  if (!item || isSaving.value || entry.currencyId !== form.currencyId) return
+  if (!item || item.fulfillment || isSaving.value || entry.currencyId !== form.currencyId) return
   item.price = entry.originalPrice
   item.priceWithDiscount = entry.discountedPrice
   item.discountMode = 'Manual'
@@ -629,7 +389,7 @@ function applyHistoryPrice(entry: ProductSaleHistoryModel) {
 
 function applyRecommendedPrice(value: AppliedPriceRecommendation) {
   const item = selectedHistoryItem.value
-  if (!item || isSaving.value || value.productId !== item.product.id || value.currencyId !== form.currencyId
+  if (!item || item.fulfillment || isSaving.value || value.productId !== item.product.id || value.currencyId !== form.currencyId
     || value.storageCode !== props.sale?.storageCode || value.quantity !== item.count || value.selectionKey !== selectedHistoryItemIndex.value) return
   item.discountMode = 'Manual'
   item.price = value.unitPrice
@@ -640,10 +400,6 @@ function openStorageBatches(item: EditSaleItemForm) {
   if (!props.sale?.storageCode) return
   storageBatchesProduct.value = item.product
   storageBatchesOpen.value = true
-}
-
-function itemDiscount(item: EditSaleItemForm) {
-  return Math.max((item.price - effectivePriceWithDiscount(item)) * item.count, 0)
 }
 
 function effectivePriceWithDiscount(item: EditSaleItemForm) {
@@ -661,7 +417,7 @@ function roundMoney(value: number) {
 
 function applyDiscountModesToItems() {
   form.items.forEach((item) => {
-    if (item.discountMode === 'Sale') {
+    if (!item.fulfillment && item.discountMode === 'Sale') {
       item.priceWithDiscount = calculateSaleDiscountPrice(item.price)
     }
   })
@@ -682,31 +438,6 @@ function onItemDiscountModeChange(item: EditSaleItemForm) {
   }
 
   item.priceWithDiscount = undefined
-}
-
-function startEditSaleDiscount() {
-  discountDraftPercent.value = roundMoney(saleDiscount.value * 100)
-  isDiscountEditing.value = true
-}
-
-function commitSaleDiscount() {
-  if (!isDiscountEditing.value) return
-
-  const percent = Math.min(Math.max(discountDraftPercent.value ?? 0, 0), 99)
-  saleDiscount.value = roundMoney(percent) / 100
-  discountDraftPercent.value = roundMoney(percent)
-  isDiscountEditing.value = false
-  applyDiscountModesToItems()
-}
-
-function resetSaleDiscount() {
-  saleDiscount.value = 0
-  discountDraftPercent.value = 0
-  applyDiscountModesToItems()
-}
-
-function selectedProductCount(item: EditSaleItemForm) {
-  return selectedProductCountById(item.product.id)
 }
 
 function selectedProductCountById(productId: number) {
@@ -737,6 +468,10 @@ function availableStockForItem(item: EditSaleItemForm) {
   return Math.max(availableProductStock(item) - otherItemsProductCount(item), 0)
 }
 
+function overOrderLimit(item: EditSaleItemForm) {
+  return !!item.fulfillment && item.count > item.fulfillment.maxQuantity
+}
+
 function hasStockError(item: EditSaleItemForm) {
   return item.count > availableStockForItem(item)
 }
@@ -746,7 +481,7 @@ function formatDate(value?: string | null) {
 }
 
 function formatCurrency(value: number, sign?: string) {
-  return `${value.toLocaleString(locale.value)} ${sign ?? ''}`.trim()
+  return `${value.toLocaleString(locale.value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${sign ?? ''}`.trim()
 }
 
 function formSnapshot() {
@@ -775,7 +510,7 @@ async function reloadDocument() {
   const version = conflict.version()
   reloadingDocument.value = true
   try {
-    const [document, content] = await Promise.all([getSale(id), getSaleContent(id)])
+    const [document, content] = await Promise.all([getSale(id), getSaleContent(id, canReadOrders.value)])
     if (!isOpen.value || props.sale?.id !== id) return
     emit('reloaded', document.sale, content.contents)
     await nextTick()
@@ -829,21 +564,22 @@ watch(isOpen, (open) => {
     return
   }
 
-  historyPanelOpen.value = false
   selectedHistoryItemIndex.value = null
 })
+
+watch(saleDiscount, applyDiscountModesToItems)
 
 watch(() => form.applySaleDiscountToAll, (enabled) => {
   if (enabled) {
     form.items.forEach((item) => {
-      item.discountMode = 'Sale'
+      if (!item.fulfillment) item.discountMode = 'Sale'
     })
     applyDiscountModesToItems()
     return
   }
 
   form.items.forEach((item) => {
-    if (item.discountMode === 'Sale') {
+    if (!item.fulfillment && item.discountMode === 'Sale') {
       item.discountMode = 'Manual'
       item.priceWithDiscount = undefined
     }
@@ -856,33 +592,3 @@ watch(
   { deep: true },
 )
 </script>
-
-<style scoped src="@/assets/sale-dialog.css"></style>
-<style scoped src="@/assets/document-positions.css"></style>
-
-<style>
-.edit-sale-dialog.edit-sale-dialog--history-open {
-  margin-right: 0;
-  margin-left: max(16px, calc((100vw - 1680px) / 2));
-}
-
-.edit-sale-dialog .sale-summary .summary-grid {
-  border-bottom: 0;
-}
-
-.edit-sale-dialog .sale-section {
-  border-color: #edf0f3;
-}
-
-.edit-sale-dialog .sale-section--main {
-  border-color: #d8dee6;
-}
-
-@media (max-width: 1180px) {
-  .edit-sale-dialog.edit-sale-dialog--history-open {
-    width: calc(100vw - 32px) !important;
-    margin-right: auto;
-    margin-left: auto;
-  }
-}
-</style>
