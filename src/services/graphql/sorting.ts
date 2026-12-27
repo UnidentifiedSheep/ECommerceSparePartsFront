@@ -1,7 +1,7 @@
 import type {
   CharacteristicSortField, DocumentGenerationRequestSortField,
   JobSortField, JobScheduleSortField,
-  OrganizationSortField, ProductGroupSortField, ProductPriceOptionSortField,
+  OrganizationSortField, ProductGroupSortField, PriceOfferSortField, ProductPriceOptionSortField,
   ProductSortField, PurchaseSortField, SaleContentSortField, SaleSortField,
   SearchCatalogueCandidateSortField, SearchProductSortField, StorageContentSortField,
 } from '@/graphql/generated/graphql'
@@ -14,6 +14,7 @@ export const sortFields = {
   DocumentGenerationRequest: ['REQUEST_ID', 'JOB_ID', 'REQUESTER_ID', 'DOCUMENT_SYSTEM_NAME', 'CREATED_AT', 'GENERATED_AT', 'EXPIRES_AT'],
   Organization: ['ID', 'NAME', 'SYSTEM_NAME', 'TYPE', 'APPROXIMATE_BALANCE'],
   ProductGroup: ['ID', 'NAME', 'NORMALIZED_NAME'],
+  PriceOffer: ['AVAILABLE_QUANTITY', 'DELIVERY_DAYS', 'DELIVERY_PROBABILITY', 'GUARANTEED_DELIVERY_DAYS', 'PURCHASE_PRICE', 'SOURCE', 'UPDATED_AT'],
   ProductPriceOption: ['SCORE'],
   Product: ['ID', 'SKU', 'NAME', 'PRODUCER_NAME', 'INDICATOR', 'POPULARITY', 'STOCK'],
   Purchase: ['DATE_TIME', 'TOTAL_SUM', 'ID'],
@@ -26,6 +27,7 @@ export const sortFields = {
   Job: readonly JobSortField[]; JobSchedule: readonly JobScheduleSortField[];
   Characteristic: readonly CharacteristicSortField[]; DocumentGenerationRequest: readonly DocumentGenerationRequestSortField[];
   Organization: readonly OrganizationSortField[]; ProductGroup: readonly ProductGroupSortField[];
+  PriceOffer: readonly PriceOfferSortField[];
   ProductPriceOption: readonly ProductPriceOptionSortField[]; Product: readonly ProductSortField[]; Purchase: readonly PurchaseSortField[];
   SaleContent: readonly SaleContentSortField[]; Sale: readonly SaleSortField[]; SearchCatalogueCandidate: readonly SearchCatalogueCandidateSortField[];
   SearchProduct: readonly SearchProductSortField[]; StorageContent: readonly StorageContentSortField[];

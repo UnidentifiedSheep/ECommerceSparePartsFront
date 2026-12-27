@@ -273,7 +273,7 @@ query ResolveProductReferences($references: [ProductReferenceInput!]!) {
     resolve(references: $references) {
       sku
       producerName
-      supplier
+      source
       productId
       producer { id name }
       product { id sku name }

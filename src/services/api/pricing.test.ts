@@ -102,11 +102,22 @@ describe('Pricing GraphQL contracts', () => {
     expect(result.priceOptions[0]).toMatchObject({ priceOfferId: 'offer-1', forStorage: 'MAIN', currencyId: 2, sellPrice: 120, deliveryDays: 1, offer: { offerForStorage: 'SUPPLIER', productId: 4, currencyId: 3, source: { key: 'FavoritParts', name: 'Favorit Parts', roles: [{ role: 'SUPPLIER', name: 'Supplier' }] }, orderTill: null, guaranteedDeliveryDate: '2026-10-30T00:00:00Z' } })
   })
 
-  it('loads competitors without warehouse or pagination and preserves independent warehouse rows', async () => {
+  it('loads the cheapest competitors first without warehouse and preserves independent warehouse rows', async () => {
     const rows = ['North', 'South'].map(warehouseName => ({ warehouseName, purchasePrice: 75, source: { key: 'NewMarket' } }))
     vi.mocked(graphqlClient.query).mockResolvedValueOnce({ data: { products: { byId: { competitorOffers: rows } } } } as never)
-    expect(await getCompetitorOffers(4, 2)).toEqual(rows)
-    expect(vi.mocked(graphqlClient.query).mock.calls[0]![0].variables).toEqual({ id: 4, currencyId: 2 })
+    expect(await getCompetitorOffers({ productId: 4, currencyId: 2, page: 0, size: 10 })).toEqual(rows)
+    expect(vi.mocked(graphqlClient.query).mock.calls[0]![0].variables).toEqual({
+      id: 4, input: { currencyId: 2, sources: [], pagination: { page: 0, size: 10 }, sortBy: [{ field: 'PURCHASE_PRICE', isDescending: false }] },
+    })
+  })
+
+  it('filters competitors and sorts across pages on the server', async () => {
+    vi.mocked(graphqlClient.query).mockResolvedValueOnce({ data: { products: { byId: { competitorOffers: [] } } } } as never)
+    await getCompetitorOffers({ productId: 4, currencyId: 2, page: 2, size: 30, sources: ['One', 'Two'], sortBy: ['-availableQuantity'] })
+    expect(queryInput()).toEqual({
+      currencyId: 2, sources: ['One', 'Two'], pagination: { page: 2, size: 30 },
+      sortBy: [{ field: 'AVAILABLE_QUANTITY', isDescending: true }],
+    })
   })
 
   it('keeps dynamic history keys and role filters when paging', async () => {

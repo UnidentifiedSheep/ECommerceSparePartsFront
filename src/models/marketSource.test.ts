@@ -21,6 +21,12 @@ describe('market source directory', () => {
     expect(importSource('Foo', ['FOO', 'Foo'])).toBe('Foo')
     expect(importSource('missing', ['Tmtr', 'Armtek'])).toBeUndefined()
   })
+  it('accepts source keys in new imports alongside the legacy supplier format', () => {
+    const products = [{ sku: 'ABC', producer: 'MAN', name: 'Filter' }]
+    expect(parseProductImport(JSON.stringify({ source: 'NewMarket', products }), ['NewMarket'])[0]?.supplier).toBe('NewMarket')
+    const purchase = { type: 'purchase', source: 'Regional', products: [{ ...products[0], price: 99, count: 1 }] }
+    expect(parsePurchaseImport(JSON.stringify(purchase), ['Regional']).group.supplier).toBe('Regional')
+  })
   it('limits purchases to suppliers while accepting competitors in reference groups', () => {
     const products = [{ sku: 'ABC', producer: 'MAN', name: 'Filter' }]
     const purchase = (supplier: string) => JSON.stringify({ type: 'purchase', supplier, products: [{ ...products[0], price: 99, count: 1 }] })

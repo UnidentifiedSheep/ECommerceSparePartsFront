@@ -96,9 +96,9 @@
                       :icon="Plus"
                       size="small"
                       plain
-                      @click="openSupplierMappingDialog"
+                      @click="openSourceMappingDialog"
                     >
-                      {{ t('producers.addSupplierReference') }}
+                      {{ t('producers.addSourceReference') }}
                     </el-button>
                   </div>
                 </div>
@@ -122,15 +122,15 @@
                     </el-table-column>
                   </el-table>
 
-                  <el-table v-else :data="supplierMappings" height="100%">
+                  <el-table v-else :data="sourceMappings" height="100%">
                     <el-table-column :label="t('market.source')" min-width="105">
                       <template #default="{ row }">
-                        {{ sourceName(row.supplier) }}
+                        {{ sourceName(row.source) }}
                       </template>
                     </el-table-column>
                     <el-table-column
-                      prop="supplierProducerName"
-                      :label="t('producers.supplierProducerName')"
+                      prop="sourceProducerName"
+                      :label="t('producers.sourceProducerName')"
                       min-width="145"
                     />
                     <el-table-column v-if="canEdit" width="56" align="center">
@@ -143,7 +143,7 @@
                           :icon="Delete"
                           tone="danger"
                           :loading="deletion.isPending(`mapping:${row.id}`)"
-                          @click="removeSupplierMapping(row.id)"
+                          @click="removeSourceMapping(row.id)"
                         />
                       </template>
                     </el-table-column>
@@ -203,27 +203,27 @@
     </el-dialog>
 
     <el-dialog
-      v-model="supplierMappingDialogOpen" :before-close="supplierMappingGuard.beforeClose"
-      :title="t('producers.addSupplierReferenceTitle')"
+      v-model="sourceMappingDialogOpen" :before-close="sourceMappingGuard.beforeClose"
+      :title="t('producers.addSourceReferenceTitle')"
       width="520"
     >
-      <el-form :disabled="supplierMappingSaving" label-position="top">
+      <el-form :disabled="sourceMappingSaving" label-position="top">
         <el-form-item :label="t('market.source')" required>
-          <MarketSourceSelector v-model="supplierMappingForm.supplier" :roles="['SUPPLIER', 'COMPETITOR']" />
+          <MarketSourceSelector v-model="sourceMappingForm.source" :roles="['SUPPLIER', 'COMPETITOR']" />
         </el-form-item>
-        <el-form-item :label="t('producers.supplierProducerName')" required>
+        <el-form-item :label="t('producers.sourceProducerName')" required>
           <el-input
-            v-model="supplierMappingForm.supplierProducerName"
-            :placeholder="t('producers.supplierProducerNamePlaceholder')"
+            v-model="sourceMappingForm.sourceProducerName"
+            :placeholder="t('producers.sourceProducerNamePlaceholder')"
           />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button :disabled="supplierMappingSaving" @click="supplierMappingGuard.requestClose">{{ t('common.actions.cancel') }}</el-button>
+        <el-button :disabled="sourceMappingSaving" @click="sourceMappingGuard.requestClose">{{ t('common.actions.cancel') }}</el-button>
         <el-button
           type="primary"
-          :disabled="!supplierMappingForm.supplier || !supplierMappingForm.supplierProducerName.trim()"
-          :loading="supplierMappingSaving" @click="saveSupplierMapping"
+          :disabled="!sourceMappingForm.source || !sourceMappingForm.sourceProducerName.trim()"
+          :loading="sourceMappingSaving" @click="saveSourceMapping"
         >
           {{ t('common.actions.add') }}
         </el-button>
@@ -244,8 +244,7 @@ import { ElNotification } from 'element-plus'
 import { Delete, Plus, Search } from '@element-plus/icons-vue'
 import type {
   ProducerAliasModel,
-  ProducerSupplierMappingModel,
-  Supplier,
+  ProducerSourceMappingModel,
 } from '@/models/producerModel.ts'
 import type { ProducerSearchModel } from '@/models/producerSearchModel.ts'
 import RowActionsMenu from '@/components/common/RowActionsMenu.vue'
@@ -254,14 +253,14 @@ import ZeroPagination from '@/components/common/ZeroPagination.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import {
   addProducerAlias,
-  createProducerSupplierMapping,
+  createProducerSourceMapping,
   createProducer,
   deleteProducer,
   deleteProducerAlias,
-  deleteProducerSupplierMapping,
+  deleteProducerSourceMapping,
   editProducer,
   getProducerAliases,
-  getProducerSupplierMappings,
+  getProducerSourceMappings,
 } from '@/services/api/producers.ts'
 import { searchProducers } from '@/services/api/search.ts'
 import { useI18n } from '@/i18n'
@@ -276,12 +275,12 @@ const isMobile = useMediaQuery('(max-width: 640px)')
 const producers = ref<ProducerSearchModel[]>([])
 const selectedProducer = ref<ProducerSearchModel>()
 const aliases = ref<ProducerAliasModel[]>([])
-const supplierMappings = ref<ProducerSupplierMappingModel[]>([])
-type DetailsMode = 'aliases' | 'supplierReferences'
+const sourceMappings = ref<ProducerSourceMappingModel[]>([])
+type DetailsMode = 'aliases' | 'sourceReferences'
 
 const detailsMode = ref<DetailsMode>('aliases')
 const aliasesLoaded = ref(false)
-const supplierMappingsLoaded = ref(false)
+const sourceMappingsLoaded = ref(false)
 const searchTerm = ref('')
 const page = ref(0)
 const limit = ref(20)
@@ -292,7 +291,7 @@ const detailsLoading = ref(false)
 const createDialogOpen = ref(false)
 const editDialogOpen = ref(false)
 const aliasDialogOpen = ref(false)
-const supplierMappingDialogOpen = ref(false)
+const sourceMappingDialogOpen = ref(false)
 
 const createForm = reactive({
   name: '',
@@ -310,17 +309,17 @@ const aliasForm = reactive({
 })
 
 const { label: sourceName } = useMarketSources(['SUPPLIER', 'COMPETITOR'])
-const supplierMappingForm = reactive<{
-  supplier: Supplier
-  supplierProducerName: string
+const sourceMappingForm = reactive<{
+  source: string
+  sourceProducerName: string
 }>({
-  supplier: '',
-  supplierProducerName: '',
+  source: '',
+  sourceProducerName: '',
 })
 
 const detailsModeOptions = computed<Array<{ label: string, value: DetailsMode }>>(() => [
   { label: t('producers.aliases'), value: 'aliases' },
-  { label: t('producers.supplierReferences'), value: 'supplierReferences' },
+  { label: t('producers.sourceReferences'), value: 'sourceReferences' },
 ])
 
 const loadProducersDebounced = useDebounceFn(async () => {
@@ -367,9 +366,9 @@ async function selectProducer(producer?: ProducerSearchModel) {
 
 function resetDetails() {
   aliases.value = []
-  supplierMappings.value = []
+  sourceMappings.value = []
   aliasesLoaded.value = false
-  supplierMappingsLoaded.value = false
+  sourceMappingsLoaded.value = false
 }
 
 async function loadCurrentDetails() {
@@ -377,7 +376,7 @@ async function loadCurrentDetails() {
   if (!producer) return
 
   if (detailsMode.value === 'aliases' && aliasesLoaded.value) return
-  if (detailsMode.value === 'supplierReferences' && supplierMappingsLoaded.value) return
+  if (detailsMode.value === 'sourceReferences' && sourceMappingsLoaded.value) return
 
   detailsLoading.value = true
   try {
@@ -389,10 +388,10 @@ async function loadCurrentDetails() {
       return
     }
 
-    const resp = await getProducerSupplierMappings({ producerId: producer.id })
+    const resp = await getProducerSourceMappings({ producerId: producer.id })
     if (selectedProducer.value?.id !== producer.id) return
-    supplierMappings.value = resp.mappings
-    supplierMappingsLoaded.value = true
+    sourceMappings.value = resp.mappings
+    sourceMappingsLoaded.value = true
   } finally {
     detailsLoading.value = false
   }
@@ -555,58 +554,58 @@ async function removeAlias(alias: string) {
   })
 }
 
-function openSupplierMappingDialog() {
+function openSourceMappingDialog() {
   if (!canEdit.value) return
-  supplierMappingForm.supplier = ''
-  supplierMappingForm.supplierProducerName = ''
-  supplierMappingDialogOpen.value = true
+  sourceMappingForm.source = ''
+  sourceMappingForm.sourceProducerName = ''
+  sourceMappingDialogOpen.value = true
 }
 
-const supplierMappingSaving = ref(false)
-const supplierMappingGuard = useDialogGuard(supplierMappingDialogOpen, supplierMappingSaving, () => ({ ...supplierMappingForm }))
+const sourceMappingSaving = ref(false)
+const sourceMappingGuard = useDialogGuard(sourceMappingDialogOpen, sourceMappingSaving, () => ({ ...sourceMappingForm }))
 
-async function saveSupplierMapping() {
-  if (supplierMappingSaving.value) return
-  supplierMappingSaving.value = true
+async function saveSourceMapping() {
+  if (sourceMappingSaving.value) return
+  sourceMappingSaving.value = true
   try {
     if (!canEdit.value) return
     const producer = selectedProducer.value
-    const supplierProducerName = supplierMappingForm.supplierProducerName.trim()
-    if (!producer || !supplierMappingForm.supplier || !supplierProducerName) return
+    const sourceProducerName = sourceMappingForm.sourceProducerName.trim()
+    if (!producer || !sourceMappingForm.source || !sourceProducerName) return
 
-    const resp = await createProducerSupplierMapping({
+    const resp = await createProducerSourceMapping({
       producerId: producer.id,
-      supplier: supplierMappingForm.supplier,
-      supplierProducerName,
+      source: sourceMappingForm.source,
+      sourceProducerName,
     })
 
-    supplierMappings.value = [
-      resp.producerSupplierMapping,
-      ...supplierMappings.value.filter((item) => item.id !== resp.producerSupplierMapping.id),
+    sourceMappings.value = [
+      resp.producerSourceMapping,
+      ...sourceMappings.value.filter((item) => item.id !== resp.producerSourceMapping.id),
     ]
-    supplierMappingsLoaded.value = true
-    supplierMappingDialogOpen.value = false
+    sourceMappingsLoaded.value = true
+    sourceMappingDialogOpen.value = false
 
     ElNotification({
       title: t('common.labels.success'),
-      message: t('producers.supplierReferenceAdded'),
+      message: t('producers.sourceReferenceAdded'),
       type: 'success',
     })
-  } finally { supplierMappingSaving.value = false }
+  } finally { sourceMappingSaving.value = false }
 }
 
-async function removeSupplierMapping(mappingId: number) {
+async function removeSourceMapping(mappingId: number) {
   const producer = selectedProducer.value
   if (!canEdit.value || !producer) return
-  const mapping = supplierMappings.value.find((item) => item.id === mappingId)
+  const mapping = sourceMappings.value.find((item) => item.id === mappingId)
   if (!mapping) return
-  await deletion.remove(`mapping:${mappingId}`, mapping.supplierProducerName, async () => {
-    await deleteProducerSupplierMapping(producer.id, mappingId)
-    if (selectedProducer.value?.id === producer.id) supplierMappings.value = supplierMappings.value.filter((item) => item.id !== mappingId)
+  await deletion.remove(`mapping:${mappingId}`, mapping.sourceProducerName, async () => {
+    await deleteProducerSourceMapping(mappingId)
+    if (selectedProducer.value?.id === producer.id) sourceMappings.value = sourceMappings.value.filter((item) => item.id !== mappingId)
 
     ElNotification({
       title: t('common.labels.success'),
-      message: t('producers.supplierReferenceDeleted'),
+      message: t('producers.sourceReferenceDeleted'),
       type: 'success',
     })
   })

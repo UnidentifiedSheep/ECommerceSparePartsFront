@@ -19,7 +19,7 @@ beforeEach(() => {
   vi.mocked(resolveImportReferences).mockImplementation(async references => references.map(reference => {
     const producerId = reference.producerName === 'UNKNOWN' ? undefined : reference.producerName === 'OTHER' ? 2 : 1
     const product = producerId ? database.get(key(reference.sku, producerId)) : undefined
-    return { sku: reference.sku, producerName: reference.producerName, supplier: reference.supplier, productId: product?.id ?? null,
+    return { sku: reference.sku, producerName: reference.producerName, source: reference.source, productId: product?.id ?? null,
       producer: producerId ? { id: producerId, name: producerId === 1 ? 'MAN' : 'OTHER' } : null,
       product: product ? { ...product, sku: reference.sku } : null }
   }))
@@ -80,8 +80,8 @@ describe('product group import execution', () => {
     ]))
     await executeProductImport(groups, access, vi.fn(), vi.fn())
     expect(vi.mocked(resolveImportReferences).mock.calls[0]![0]).toEqual([
-      { sku: 'INF211208', producerName: 'STARTEC', supplier: null },
-      { sku: '8521306SX', producerName: 'STELLOX', supplier: null },
+      { sku: 'INF211208', producerName: 'STARTEC', source: null },
+      { sku: '8521306SX', producerName: 'STELLOX', source: null },
     ])
     expect(createProducts).toHaveBeenCalledWith({ newProducts: [{ sku: '8521306SX', name: 'Штуцер прямой', producerId: 1 }] })
     expect(createProductCrosses).toHaveBeenCalledWith({ linkages: [{ productId: 10, crossProductId: 100, linkageType: 'FullCross' }] })
@@ -94,7 +94,7 @@ describe('product group import execution', () => {
     await executeProductImport(groups, access, vi.fn(), vi.fn())
     expect(vi.mocked(createProducts).mock.calls[0]![0].newProducts).toEqual([{ sku: 'NEW', name: 'Part', producerId: 1 }])
     expect(createProductCrosses).toHaveBeenCalledWith({ linkages: [{ productId: 10, crossProductId: 100, linkageType: 'FullCross' }] })
-    expect(vi.mocked(resolveImportReferences).mock.calls[0]![0][0]!.supplier).toBe('Armtek')
+    expect(vi.mocked(resolveImportReferences).mock.calls[0]![0][0]!.source).toBe('Armtek')
     expect(groups[0]!.done).toBe(true)
   })
 
@@ -109,7 +109,7 @@ describe('product group import execution', () => {
     const groups = input([[{ sku: 'ONE', producer: 'UNKNOWN' }]])
     groups[0]!.rows[0]!.manualProducerId = 2
     await resolveImportGroups(groups)
-    expect(resolveImportReferences).toHaveBeenCalledWith([{ sku: 'ONE', producerName: 'OTHER', supplier: null }])
+    expect(resolveImportReferences).toHaveBeenCalledWith([{ sku: 'ONE', producerName: 'OTHER', source: null }])
     expect(groups[0]!.rows[0]!.producerId).toBe(2)
   })
 
