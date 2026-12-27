@@ -574,12 +574,13 @@ watch(size, async () => {
 }
 
 .price-offers-context :deep(.el-form-item) {
+  align-items: center;
   margin-bottom: 0;
 }
 
 .price-offers-context :deep(.el-form-item__label) {
   height: auto;
-  margin-bottom: 5px;
+  margin-bottom: 0;
   color: #475569;
   font-size: 12px;
   font-weight: 600;

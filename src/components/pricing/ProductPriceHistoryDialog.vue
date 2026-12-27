@@ -90,8 +90,8 @@ const open = defineModel<boolean>({ required: true })
 const props = defineProps<{ productId: number; productLabel: string; initialCurrency?: number; initialRole?: 'ALL' | 'COMPETITOR' }>()
 const { t } = useI18n()
 const { hasPermission } = usePermissions()
-const { directory, sources } = useMarketSources()
-const roles = ['ALL', 'SUPPLIER', 'COMPETITOR', 'OWN'] as const
+const { directory, sources } = useMarketSources(['SUPPLIER', 'COMPETITOR'])
+const roles = ['ALL', 'SUPPLIER', 'COMPETITOR'] as const
 const role = ref<typeof roles[number]>(props.initialRole ?? 'ALL')
 const source = ref<string>()
 const options = computed(() => withRoles(sources.value, role.value === 'ALL' ? [] : [role.value]))
