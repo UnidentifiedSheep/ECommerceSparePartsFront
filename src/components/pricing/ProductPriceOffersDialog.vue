@@ -1,7 +1,8 @@
 <template>
   <el-dialog
     :model-value="modelValue"
-    width="min(1280px, calc(100vw - 24px))"
+    :width="comparing ? 'min(1420px, calc(100vw - 24px))' : 'min(1280px, calc(100vw - 24px))'"
+    :class="{ 'price-offers-dialog--compare': comparing }"
     top="3vh"
     class="price-offers-dialog"
     destroy-on-close
@@ -17,94 +18,104 @@
     </template>
 
     <div class="price-offers-dialog__body">
-      <div v-if="detailed" class="flex flex-wrap items-center justify-between gap-2">
-        <el-radio-group v-model="tab" :aria-label="t('market.role')">
-          <el-radio-button value="SUPPLIER">{{ t('market.SUPPLIER') }}</el-radio-button>
-          <el-radio-button value="COMPETITOR">{{ t('market.COMPETITOR') }}</el-radio-button>
-        </el-radio-group>
-        <el-button plain @click="historyOpen = true">{{ t('priceHistory.open') }}</el-button>
-      </div>
-      <section class="price-offers-context">
-        <div class="price-offers-context__fields">
-          <el-form-item :label="t('common.labels.currency')">
-            <el-select
-              v-model="selectedCurrencyId"
-              :disabled="lockContext"
-              :loading="isCurrenciesLoading"
-              filterable
-              class="w-full"
-              :placeholder="t('currencies.selectCurrency')"
-            >
-              <el-option
-                v-for="currency in currencies"
-                :key="currency.id"
-                :label="currencyLabel(currency)"
-                :value="currency.id"
-              />
-            </el-select>
-          </el-form-item>
-
-          <el-form-item v-if="!competitors" :label="t('common.labels.storage')">
-            <el-select
-              v-model="selectedStorageCode"
-              :disabled="lockContext"
-              :loading="isStoragesLoading"
-              filterable
-              class="w-full"
-              :placeholder="t('storages.selectStorage')"
-            >
-              <el-option
-                v-for="storage in storages"
-                :key="storage.code"
-                :label="storage.code"
-                :value="storage.code"
-              >
-                <div class="flex min-w-0 flex-col py-1">
-                  <span class="truncate">{{ storage.code }}</span>
-                  <span class="truncate text-xs text-slate-500">
-                    {{ storage.location || storage.description || t('priceOffers.noStorageDescription') }}
-                  </span>
-                </div>
-              </el-option>
-            </el-select>
-          </el-form-item>
-
-          <el-form-item v-if="directory.allowed" :label="t('market.source')">
-            <el-select
-              v-model="activeSources"
-              :loading="directory.loading"
-              @visible-change="$event && directory.failed && directory.load()"
-              multiple
-              collapse-tags
-              collapse-tags-tooltip
-              filterable
-              class="w-full"
-              :placeholder="t('priceOffers.allSources')"
-            >
-              <el-option
-                v-for="source in (competitors ? competitorOptions : sourceOptions)"
-                :key="source.key"
-                :label="source.name"
-                :value="source.key"
-              />
-            </el-select>
-          </el-form-item>
+      <div class="offers-bar" :class="{ 'comparison-bar': comparing }">
+        <div v-if="detailed" class="flex flex-wrap items-center justify-between gap-2">
+          <el-radio-group v-model="tab" :aria-label="t('market.role')">
+            <el-radio-button value="SUPPLIER">{{ t('market.SUPPLIER') }}</el-radio-button>
+            <el-radio-button value="COMPETITOR">{{ t('market.COMPETITOR') }}</el-radio-button>
+            <el-radio-button value="COMPARE">{{ t('compare.title') }}</el-radio-button>
+          </el-radio-group>
+          <el-button plain @click="historyOpen = true">{{ t('priceHistory.open') }}</el-button>
         </div>
+        <section class="price-offers-context">
+          <div class="price-offers-context__fields">
+            <el-form-item :label="t('common.labels.currency')">
+              <el-select
+                v-model="selectedCurrencyId"
+                :disabled="lockContext"
+                :loading="isCurrenciesLoading"
+                filterable
+                class="w-full"
+                :placeholder="t('currencies.selectCurrency')"
+              >
+                <el-option
+                  v-for="currency in currencies"
+                  :key="currency.id"
+                  :label="currencyLabel(currency)"
+                  :value="currency.id"
+                />
+              </el-select>
+            </el-form-item>
 
-        <el-tooltip :content="t('common.actions.refresh')" placement="top">
-          <el-button
-            :icon="Refresh"
-            :loading="competitors ? competitorTable?.loading : isLoading"
-            class="price-offers-refresh"
-            plain
-            :aria-label="t('common.actions.refresh')"
-            @click="competitors ? competitorTable?.reload() : reloadOffers()"
-          >
-            <span class="price-offers-refresh__label">{{ t('common.actions.refresh') }}</span>
-          </el-button>
-        </el-tooltip>
-      </section>
+            <el-form-item v-if="!competitors" :label="t('common.labels.storage')">
+              <el-select
+                v-model="selectedStorageCode"
+                :disabled="lockContext"
+                :loading="isStoragesLoading"
+                filterable
+                class="w-full"
+                :placeholder="t('storages.selectStorage')"
+              >
+                <el-option
+                  v-for="storage in storages"
+                  :key="storage.code"
+                  :label="storage.code"
+                  :value="storage.code"
+                >
+                  <div class="flex min-w-0 flex-col py-1">
+                    <span class="truncate">{{ storage.code }}</span>
+                    <span class="truncate text-xs text-slate-500">
+                      {{ storage.location || storage.description || t('priceOffers.noStorageDescription') }}
+                    </span>
+                  </div>
+                </el-option>
+              </el-select>
+            </el-form-item>
 
+            <el-form-item v-if="!comparing && directory.allowed" :label="t('market.source')">
+              <el-select
+                v-model="activeSources"
+                :loading="directory.loading"
+                @visible-change="$event && directory.failed && directory.load()"
+                multiple
+                collapse-tags
+                collapse-tags-tooltip
+                filterable
+                class="w-full"
+                :placeholder="t('priceOffers.allSources')"
+              >
+                <el-option
+                  v-for="source in (competitors ? competitorOptions : sourceOptions)"
+                  :key="source.key"
+                  :label="source.name"
+                  :value="source.key"
+                />
+              </el-select>
+            </el-form-item>
+          </div>
+
+          <el-tooltip :content="t('common.actions.refresh')" placement="top">
+            <el-button
+              :icon="Refresh"
+              :loading="comparing ? left?.loading || right?.loading : competitors ? competitorTable?.loading : isLoading"
+              class="price-offers-refresh"
+              plain
+              :aria-label="t('common.actions.refresh')"
+              @click="refreshTab"
+            >
+              <span class="price-offers-refresh__label">{{ t('common.actions.refresh') }}</span>
+            </el-button>
+          </el-tooltip>
+        </section>
+      </div>
+
+      <div v-if="comparing && modelValue && selectedCurrency && selectedStorageCode" class="comparison-grid">
+        <OfferComparisonColumn ref="left" v-model:selected="ours" v-model:filters="selectedSources"
+          :product-id="productId" :currency="selectedCurrency" :currencies="currencies" :storage-code="selectedStorageCode" />
+        <OfferComparisonColumn ref="right" v-model:selected="rival" v-model:filters="competitorSources" rival
+          :product-id="productId" :currency="selectedCurrency" :currencies="currencies" :storage-code="selectedStorageCode"
+          :reference="ours?.price" />
+      </div>
       <CompetitorOffers v-if="competitors && modelValue" ref="competitorTable" :sources="competitorSources" :product-id="productId"
         :currency-id="selectedCurrencyId" :currency-sign="selectedCurrency?.currencySign" />
       <el-alert
@@ -115,7 +126,7 @@
         :title="t('priceOffers.selectContext')"
       />
 
-      <div v-if="!competitors" v-loading="isLoading" class="price-offers-list">
+      <div v-if="!competitors && !comparing" v-loading="isLoading" class="price-offers-list">
         <DataLoadError v-if="loadError" :error="loadError" @retry="prepareContextAndLoadOffers" />
         <div v-else-if="offers.length > 0" class="price-offers-table">
           <div class="price-offers-table__header">
@@ -198,8 +209,9 @@
     </div>
 
     <template #footer>
-      <div class="price-offers-footer">
-        <ZeroPagination v-if="!competitors"
+      <OfferComparisonSummary v-if="comparing && selectedCurrency && selectedStorageCode" :currency="selectedCurrency" :ours="ours" :rival="rival" />
+      <div v-else class="price-offers-footer">
+        <ZeroPagination v-if="!competitors && !comparing"
           v-model:page="page"
           v-model:size="size"
           :has-next="hasNext"
@@ -226,6 +238,9 @@ import type { PriceOptionModel } from '@/models/priceOfferModel'
 import { useMarketSources } from '@/composables/useMarketSources'
 import { usePermissions } from '@/composables/usePermissions'
 import CompetitorOffers from './CompetitorOffers.vue'
+import OfferComparisonColumn from './OfferComparisonColumn.vue'
+import OfferComparisonSummary from './OfferComparisonSummary.vue'
+import type { ComparisonRow } from '@/models/priceComparison'
 import ProductPriceHistoryDialog from './ProductPriceHistoryDialog.vue'
 import type { StorageModel } from '@/models/storageModel.ts'
 import { getCurrencies } from '@/services/api/currencies.ts'
@@ -301,6 +316,22 @@ const { hasPermission } = usePermissions()
 const detailed = computed(() => hasPermission('PRICES_GET_DETAILED'))
 const tab = ref('SUPPLIER')
 const competitors = computed(() => detailed.value && tab.value === 'COMPETITOR')
+const comparing = computed(() => detailed.value && tab.value === 'COMPARE')
+const left = ref<InstanceType<typeof OfferComparisonColumn>>()
+const right = ref<InstanceType<typeof OfferComparisonColumn>>()
+const ours = ref<ComparisonRow>()
+const rival = ref<ComparisonRow>()
+watch([comparing, () => props.productId, selectedCurrencyId], () => {
+  ours.value = rival.value = undefined
+})
+watch(selectedStorageCode, () => { ours.value = undefined })
+function refreshTab() {
+  if (comparing.value) {
+    left.value?.reload()
+    right.value?.reload()
+  } else if (competitors.value) competitorTable.value?.reload()
+  else void reloadOffers()
+}
 const competitorSources = ref<string[]>([])
 const activeSources = computed({
   get: () => competitors.value ? competitorSources.value : selectedSources.value,
@@ -420,7 +451,7 @@ async function prepareContextAndLoadOffers() {
 }
 
 async function loadOffers() {
-  if (competitors.value) return
+  if (competitors.value || comparing.value) return
   const currentRequestId = ++requestId
   loadError.value = null
   if (!canLoadOffers.value) {
@@ -489,7 +520,7 @@ watch(
   },
 )
 
-watch([selectedCurrencyId, selectedStorageCode, selectedSources, competitors], async () => {
+watch([selectedCurrencyId, selectedStorageCode, selectedSources, tab], async () => {
   if (!props.modelValue || isPreparingContext) return
   page.value = 0
   await loadOffers()
@@ -535,9 +566,34 @@ watch(size, async () => {
   background: #fafafa;
   padding: 12px 24px;
 }
+.price-offers-dialog--compare .el-dialog__body { padding: 0; max-height: none; }
+.price-offers-dialog--compare .el-dialog__footer { background: var(--app-bg-soft); }
+.price-offers-dialog--compare .el-dialog__header { padding: 14px 32px 14px 20px; }
+@media (max-width: 580px) {
+  .price-offers-dialog--compare.el-dialog { padding: 0; }
+  .price-offers-dialog--compare .el-dialog__footer { padding: 10px; }
+}
 </style>
 
 <style scoped>
+.offers-bar { display: flex; flex-direction: column; gap: 14px; }
+.comparison-bar { flex-flow: row wrap; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--app-border); }
+.comparison-bar .price-offers-context { padding: 0; border: 0; background: transparent; }
+.comparison-bar .price-offers-context__fields { grid-template-columns: 200px 245px; }
+.comparison-grid { display: grid; grid-template-columns: 52% 48%; }
+.price-offers-dialog__body:has(.comparison-grid) { gap: 0; }
+@media (max-width: 1150px) {
+  .comparison-grid { grid-template-columns: 100%; }
+}
+@media (max-width: 560px) {
+  .comparison-bar .price-offers-context__fields { grid-template-columns: minmax(0, 1fr); }
+  .comparison-bar .price-offers-context { width: 100%; }
+  .comparison-bar { padding: 8px; gap: 8px; }
+  .comparison-bar :deep(.el-radio-button__inner) { padding: 8px 6px; font-size: 12px; }
+  .comparison-bar :deep(.el-radio-group) { flex-wrap: wrap; }
+  .price-offers-dialog__header p { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+}
+
 .price-offers-dialog__header h2 {
   margin: 0;
   color: #0f172a;

@@ -42,6 +42,7 @@ export interface GetPriceOffersForProductResponse {
 
 export async function getPriceOffersForProduct(
   req: GetPriceOffersForProductRequest,
+  signal?: AbortSignal,
 ): Promise<GetPriceOffersForProductResponse> {
   const { data } = await operationRequest(graphqlClient.query({
     query: ProductPriceOffersDocument,
@@ -51,6 +52,7 @@ export async function getPriceOffersForProduct(
       pagination: { page: req.page, size: clampPageSize(req.size) }, sortBy: gqlSort('ProductPriceOption', req.sortBy),
     } },
     fetchPolicy: 'no-cache',
+    context: { fetchOptions: { signal }, queryDeduplication: false },
   }))
   if (!data.products.byId) throw new Error('Product not found')
   return { priceOptions: data.products.byId.offers.map(option => ({

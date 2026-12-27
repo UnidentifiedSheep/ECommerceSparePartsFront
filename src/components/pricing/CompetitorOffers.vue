@@ -53,73 +53,32 @@
   </div>
 </template>
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import { useIntersectionObserver } from '@vueuse/core'
+import { ref } from 'vue'
+import { useOfferPages } from '@/composables/useOfferPages'
 import { useI18n } from '@/i18n'
 import DataLoadError from '@/components/common/DataLoadError.vue'
-import { getCompetitorOffers, type CompetitorOffer } from '@/services/api/priceOffers'
-import { classifyDataLoadError, type DataLoadErrorKind } from '@/utils/dataLoadError'
+import { getCompetitorOffers } from '@/services/api/priceOffers'
 
 const props = defineProps<{ productId: number; currencyId?: number; currencySign?: string; compact?: boolean; salePrice?: number; sources?: string[] }>()
 const { t, locale } = useI18n()
-const rows = ref<CompetitorOffer[]>([])
 const sort = ref<{ prop: string; order: 'ascending' | 'descending' }>({ prop: 'purchasePrice', order: 'ascending' })
-const end = ref<HTMLElement>()
-const hasMore = ref(false)
-const loading = ref(false)
-const error = ref<DataLoadErrorKind | null>(null)
-const generation = ref(0)
-let controller: AbortController
-let page = 0
+const size = props.compact ? 10 : 30
+const { rows, end, hasMore, loading, error, reload, loadNext } = useOfferPages(
+  () => props.currencyId ? {
+    productId: props.productId, currencyId: props.currencyId, sources: props.sources,
+    sortBy: [(sort.value.order === 'descending' ? '-' : '') + sort.value.prop],
+  } : undefined,
+  (params, page, signal) => getCompetitorOffers({ ...params, page, size }, signal),
+  size, props.compact,
+)
 
 function changeSort({ prop, order }: typeof sort.value) {
   sort.value = { prop, order }
 }
-function reload() { generation.value++ }
 defineExpose({ reload, loading })
 function days(count: number | null) { return count == null ? '' : t('market.days', { count }) }
 function money(price: number) { return price.toLocaleString(locale.value, { maximumFractionDigits: 2 }) + ' ' + (props.currencySign ?? '') }
 
-async function loadNext() {
-  if (loading.value || !hasMore.value || !props.currencyId) return
-  const { signal } = controller
-  const size = props.compact ? 10 : 30
-  loading.value = true
-  error.value = null
-  try {
-    const result = await getCompetitorOffers({
-      productId: props.productId, currencyId: props.currencyId, sources: props.sources, page, size,
-      sortBy: [(sort.value.order === 'descending' ? '-' : '') + sort.value.prop],
-    }, signal)
-    if (signal.aborted) return
-    rows.value.push(...result)
-    hasMore.value = result.length === size
-    page++
-  } catch (cause) {
-    if (!signal.aborted) error.value = classifyDataLoadError(cause)
-  } finally {
-    if (!signal.aborted) loading.value = false
-  }
-}
-
-useIntersectionObserver(end, ([entry]) => {
-  if (entry?.isIntersecting && entry.target === end.value) void loadNext()
-})
-
-watch([() => props.productId, () => props.currencyId, () => props.sources, sort, generation], ([id, currency], previous, cleanup) => {
-  controller = new AbortController()
-  page = 0
-  rows.value = []
-  hasMore.value = !!currency
-  error.value = null
-  const delay = props.compact && previous[0] !== id ? 250 : 0
-  loading.value = !!currency
-  const timer = setTimeout(() => {
-    loading.value = false
-    void loadNext()
-  }, delay)
-  cleanup(() => { clearTimeout(timer); controller.abort() })
-}, { immediate: true })
 </script>
 <style scoped>
 .end { height: 1px; }
