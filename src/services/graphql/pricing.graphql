@@ -121,15 +121,16 @@ query MarketSources {
   marketSources { list { ...MarketSourceFields } }
 }
 
-query CompetitorOffers($id: Int!, $currencyId: Int!) {
+query CompetitorOffers($id: Int!, $input: ProductCompetitorOffersInput!) {
   products {
     byId(id: $id) {
-      competitorOffers(currencyId: $currencyId) {
+      competitorOffers(input: $input) {
         id
         source { ...MarketSourceFields }
         warehouseName
         purchasePrice
         availableQuantity
+        deliveryProbability
         deliveryDays
         guaranteedDeliveryDays
         updatedAt

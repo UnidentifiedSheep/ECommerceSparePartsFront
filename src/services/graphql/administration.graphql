@@ -6,9 +6,9 @@ mutation DeleteProducer($id: Int!) { producers { delete(id: $id) } }
 query ProducerAliases($id: Int!) { producers { byId(id: $id) { id aliases } } }
 mutation AddProducerAlias($input: ProducerAliasInput!) { producers { addAlias(input: $input) { id } } }
 mutation DeleteProducerAlias($input: ProducerAliasInput!) { producers { deleteAlias(input: $input) { id } } }
-query ProducerSupplierMappings($id: Int!) { producers { byId(id: $id) { id supplierMappings { id producer { id } supplier supplierProducerName } } } }
-mutation CreateProducerSupplierMapping($input: CreateProducerSupplierMappingInput!) { producers { createSupplierMapping(input: $input) { id producer { id } supplier supplierProducerName } } }
-mutation DeleteProducerSupplierMapping($id: Int!) { producers { deleteSupplierMapping(id: $id) } }
+query ProducerSourceMappings($id: Int!) { producers { byId(id: $id) { id sourceMappings { id producer { id } source sourceProducerName } } } }
+mutation CreateProducerSourceMapping($input: CreateProducerSourceMappingInput!) { producers { createSourceMapping(input: $input) { id producer { id } source sourceProducerName } } }
+mutation DeleteProducerSourceMapping($id: Int!) { producers { deleteSourceMapping(id: $id) } }
 
 query AllCurrencies { currencies { list { ...OperationCurrency } } }
 query BaseCurrency { currencies { base { ...OperationCurrency } } }

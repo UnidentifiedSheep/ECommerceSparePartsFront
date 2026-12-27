@@ -49,9 +49,10 @@ export function parseProductImport(text: string, keys: string[] = legacySupplier
     total += group.products.length
     if (group.products.length > importLimits.perGroup || total > importLimits.total) throw new ProductImportIssue('productsLimit', { count: group.products.length > importLimits.perGroup ? importLimits.perGroup : importLimits.total })
     let supplier: Supplier | null = null
-    if (group.supplier != null && group.supplier !== '') {
-      if (typeof group.supplier !== 'string') throw new ProductImportIssue('supplier', { group: groupNumber })
-      supplier = importSource(group.supplier, keys) ?? null
+    const source = group.source ?? group.supplier
+    if (source != null && source !== '') {
+      if (typeof source !== 'string') throw new ProductImportIssue('supplier', { group: groupNumber })
+      supplier = importSource(source, keys) ?? null
       if (!supplier) throw new ProductImportIssue('supplier', { group: groupNumber })
     }
     const seen = new Map<string, ProductImportRow>()

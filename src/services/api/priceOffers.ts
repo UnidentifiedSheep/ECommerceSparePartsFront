@@ -8,9 +8,18 @@ import { ProductPriceHistoryDocument, ProductPriceOffersDocument, CompetitorOffe
 export type PriceHistoryPoint = NonNullable<ProductPriceHistoryQuery['products']['byId']>['priceOfferHistory']['points'][number]
 export type CompetitorOffer = NonNullable<CompetitorOffersQuery['products']['byId']>['competitorOffers'][number]
 
-export async function getCompetitorOffers(id: number, currencyId: number, signal?: AbortSignal) {
+type CompetitorRequest = Pick<GetPriceOffersForProductRequest, 'productId' | 'currencyId' | 'sources' | 'page' | 'size' | 'sortBy'>
+
+export async function getCompetitorOffers(req: CompetitorRequest, signal?: AbortSignal) {
   const { data } = await operationRequest(graphqlClient.query({
-    query: CompetitorOffersDocument, variables: { id, currencyId }, fetchPolicy: 'no-cache',
+    query: CompetitorOffersDocument,
+    variables: { id: req.productId, input: {
+      currencyId: req.currencyId,
+      sources: req.sources ?? [],
+      pagination: { page: req.page, size: clampPageSize(req.size) },
+      sortBy: gqlSort('PriceOffer', req.sortBy ?? ['purchasePrice']),
+    } },
+    fetchPolicy: 'no-cache',
     context: { fetchOptions: { signal }, queryDeduplication: false },
   }))
   if (!data.products.byId) throw new Error('Product not found')

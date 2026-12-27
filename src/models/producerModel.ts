@@ -11,9 +11,9 @@ export interface ProducerAliasModel {
 
 export type Supplier = string
 
-export interface ProducerSupplierMappingModel {
+export interface ProducerSourceMappingModel {
   id: number
   producerId: number
-  supplier: Supplier
-  supplierProducerName: string
+  source: string
+  sourceProducerName: string
 }

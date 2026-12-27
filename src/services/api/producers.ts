@@ -1,8 +1,7 @@
 import type {
   ProducerAliasModel,
   ProducerModel,
-  ProducerSupplierMappingModel,
-  Supplier,
+  ProducerSourceMappingModel,
 } from '@/models/producerModel.ts'
 import { clampPageSize } from '@/services/api/api.ts'
 import { getProducersByIdsGraphql } from '@/services/graphql/products.ts'
@@ -11,7 +10,7 @@ import { operationRequest } from '@/services/graphql/operationErrors'
 import {
   ManagedProducersDocument, CreateProducerDocument, EditProducerDocument, DeleteProducerDocument,
   ProducerAliasesDocument, AddProducerAliasDocument, DeleteProducerAliasDocument,
-  ProducerSupplierMappingsDocument, CreateProducerSupplierMappingDocument, DeleteProducerSupplierMappingDocument,
+  ProducerSourceMappingsDocument, CreateProducerSourceMappingDocument, DeleteProducerSourceMappingDocument,
 } from '@/graphql/generated/graphql'
 
 interface PatchField<T> {
@@ -70,30 +69,29 @@ export interface DeleteProducerAliasRequest {
   alias: string
 }
 
-export interface GetProducerSupplierMappingsRequest {
+export interface GetProducerSourceMappingsRequest {
   producerId: number
-  suppliers?: Supplier[]
+  sources?: string[]
   page?: number
   limit?: number
 }
 
-export interface GetProducerSupplierMappingsResponse {
-  mappings: ProducerSupplierMappingModel[]
+export interface GetProducerSourceMappingsResponse {
+  mappings: ProducerSourceMappingModel[]
 }
 
-export interface CreateProducerSupplierMappingRequest {
+export interface CreateProducerSourceMappingRequest {
   producerId: number
-  supplier: Supplier
-  supplierProducerName: string
+  source: string
+  sourceProducerName: string
 }
 
-export interface CreateProducerSupplierMappingResponse {
-  producerSupplierMapping: ProducerSupplierMappingModel
+export interface CreateProducerSourceMappingResponse {
+  producerSourceMapping: ProducerSourceMappingModel
 }
 
-function mapSupplierMapping(item: { id: number; producer: { id: number }; supplier: string; supplierProducerName: string }): ProducerSupplierMappingModel {
-  const { supplier } = item
-  return { id: item.id, producerId: item.producer.id, supplier, supplierProducerName: item.supplierProducerName }
+function mapSourceMapping(item: { id: number; producer: { id: number }; source: string; sourceProducerName: string }): ProducerSourceMappingModel {
+  return { id: item.id, producerId: item.producer.id, source: item.source, sourceProducerName: item.sourceProducerName }
 }
 
 export async function getProducers(req: GetProducersRequest): Promise<GetProducersResponse> {
@@ -143,26 +141,26 @@ export async function deleteProducerAlias(req: DeleteProducerAliasRequest) {
   await operationRequest(graphqlClient.mutate({ mutation: DeleteProducerAliasDocument, variables: { input: req } }))
 }
 
-export async function getProducerSupplierMappings(
-  req: GetProducerSupplierMappingsRequest,
-): Promise<GetProducerSupplierMappingsResponse> {
-  const { data } = await operationRequest(graphqlClient.query({ query: ProducerSupplierMappingsDocument, variables: { id: req.producerId }, fetchPolicy: 'no-cache' }))
+export async function getProducerSourceMappings(
+  req: GetProducerSourceMappingsRequest,
+): Promise<GetProducerSourceMappingsResponse> {
+  const { data } = await operationRequest(graphqlClient.query({ query: ProducerSourceMappingsDocument, variables: { id: req.producerId }, fetchPolicy: 'no-cache' }))
   if (!data.producers.byId) throw new Error('Producer not found')
-  const mappings = data.producers.byId.supplierMappings.map(mapSupplierMapping).filter(item => !req.suppliers?.length || req.suppliers.includes(item.supplier))
+  const mappings = data.producers.byId.sourceMappings.map(mapSourceMapping).filter(item => !req.sources?.length || req.sources.includes(item.source))
+  if (req.page == null && req.limit == null) return { mappings }
   const page = req.page ?? 0
   const size = clampPageSize(req.limit ?? 100)
   return { mappings: mappings.slice(page * size, (page + 1) * size) }
 }
 
-export async function createProducerSupplierMapping(
-  req: CreateProducerSupplierMappingRequest,
-): Promise<CreateProducerSupplierMappingResponse> {
-  const { data } = await operationRequest(graphqlClient.mutate({ mutation: CreateProducerSupplierMappingDocument, variables: { input: req } }))
+export async function createProducerSourceMapping(
+  req: CreateProducerSourceMappingRequest,
+): Promise<CreateProducerSourceMappingResponse> {
+  const { data } = await operationRequest(graphqlClient.mutate({ mutation: CreateProducerSourceMappingDocument, variables: { input: req } }))
   if (!data) throw new Error('Producer mapping creation returned no data')
-  return { producerSupplierMapping: mapSupplierMapping(data.producers.createSupplierMapping) }
+  return { producerSourceMapping: mapSourceMapping(data.producers.createSourceMapping) }
 }
 
-export async function deleteProducerSupplierMapping(producerId: number, mappingId: number): Promise<void> {
-  void producerId
-  await operationRequest(graphqlClient.mutate({ mutation: DeleteProducerSupplierMappingDocument, variables: { id: mappingId } }))
+export async function deleteProducerSourceMapping(mappingId: number): Promise<void> {
+  await operationRequest(graphqlClient.mutate({ mutation: DeleteProducerSourceMappingDocument, variables: { id: mappingId } }))
 }

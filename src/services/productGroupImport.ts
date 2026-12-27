@@ -27,7 +27,7 @@ export async function resolveImportGroups(groups: ProductImportGroup[], progress
     progress?.({ group: groups.findIndex(group => group.rows.includes(batch[0]!.row)), phase: 'resolve' })
     const references = batch.map(({ row, supplier }) => {
       if (row.manualProducerId !== undefined && !producers.has(row.manualProducerId)) throw new ProductImportIssue('producer')
-      return { sku: row.sku, producerName: row.manualProducerId !== undefined ? producers.get(row.manualProducerId)! : row.producer, supplier: row.manualProducerId !== undefined ? null : supplier }
+      return { sku: row.sku, producerName: row.manualProducerId !== undefined ? producers.get(row.manualProducerId)! : row.producer, source: row.manualProducerId !== undefined ? null : supplier }
     })
     const resolved = await resolveImportReferences(references)
     if (resolved.length !== batch.length) throw new ProductImportIssue('resolve')

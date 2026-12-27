@@ -14,8 +14,10 @@ export function parsePurchaseImport(text: string, keys: string[] = legacySupplie
   if (text.length > purchaseImportLimits.text) throw new PurchaseImportIssue('limit')
   let data: unknown
   try { data = JSON.parse(text) } catch { throw new PurchaseImportIssue('json') }
-  if (!object(data) || data.type !== 'purchase' || typeof data.supplier !== 'string') throw new PurchaseImportIssue('shape')
-  const supplier = importSource(data.supplier, keys)
+  if (!object(data) || data.type !== 'purchase') throw new PurchaseImportIssue('shape')
+  const source = data.source ?? data.supplier
+  if (typeof source !== 'string') throw new PurchaseImportIssue('shape')
+  const supplier = importSource(source, keys)
   if (!supplier
     || !Array.isArray(data.products) || !data.products.length || data.partial != null && typeof data.partial !== 'boolean') throw new PurchaseImportIssue('shape')
   if (data.products.length > purchaseImportLimits.rows) throw new PurchaseImportIssue('limit')

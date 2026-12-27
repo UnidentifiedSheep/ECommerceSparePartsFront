@@ -552,6 +552,23 @@ type JobUpdated {
   job: Job!
 }
 
+type MarketSource {
+  key: String!
+  name: String!
+  roles: [MarketSourceRoleInfo!]!
+}
+
+type MarketSourceQueries {
+  list(roles: [MarketSourceRole!]): [MarketSource!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
+}
+
+type MarketSourceRoleInfo {
+  name: String!
+  role: MarketSourceRole!
+}
+
 type MarkupGroup {
   currency: Currency! @cost(weight: "10")
   id: Int!
@@ -899,47 +916,26 @@ type PriceApplierState {
   usage: PriceApplierUsage!
 }
 
-type MarketSourceQueries {
-  list(roles: [MarketSourceRole!]): [MarketSource!]!
-}
-
-type MarketSource {
-  key: String!
-  name: String!
-  roles: [MarketSourceRoleInfo!]!
-}
-
-type MarketSourceRoleInfo {
-  name: String!
-  role: MarketSourceRole!
-}
-
-enum MarketSourceRole {
-  SUPPLIER
-  COMPETITOR
-  OWN
-}
-
 type PriceOffer {
   availableQuantity: Int!
   currency: Currency! @cost(weight: "10")
   daysToRefund: Int!
   deliveryDate: DateTime
+  deliveryDays: Int
   deliveryProbability: Int!
   expiresAt: DateTime!
   guaranteedDeliveryDate: DateTime
+  guaranteedDeliveryDays: Int
   id: UUID!
   minimumPurchaseQuantity: Int!
-  deliveryDays: Int
-  guaranteedDeliveryDays: Int
   offerForStorage: Storage
-  updatedAt: DateTime!
-  warehouseName: String
   orderTill: DateTime
   product: Product!
   purchasePrice: Decimal!
   quantityCoefficient: Int!
   source: MarketSource!
+  updatedAt: DateTime!
+  warehouseName: String
 }
 
 type PriceOfferHistory {
@@ -997,7 +993,7 @@ type Producer {
   description: String @cost(weight: "10")
   id: Int!
   name: String! @cost(weight: "10")
-  supplierMappings: [ProducerSupplierMapping!]! @cost(weight: "10")
+  sourceMappings: [ProducerSourceMapping!]! @cost(weight: "10")
 }
 
 type ProducerMutations {
@@ -1007,7 +1003,7 @@ type ProducerMutations {
   create(input: CreateProducerInput!): Producer!
     @authorize(policy: "GraphQL.Permission.All")
     @cost(weight: "10")
-  createSupplierMapping(input: CreateProducerSupplierMappingInput!): ProducerSupplierMapping!
+  createSourceMapping(input: CreateProducerSourceMappingInput!): ProducerSourceMapping!
     @authorize(policy: "GraphQL.Permission.All")
     @cost(weight: "10")
   delete(id: Int!): Boolean!
@@ -1016,7 +1012,7 @@ type ProducerMutations {
   deleteAlias(input: ProducerAliasInput!): Producer!
     @authorize(policy: "GraphQL.Permission.All")
     @cost(weight: "10")
-  deleteSupplierMapping(id: Int!): Boolean!
+  deleteSourceMapping(id: Int!): Boolean!
     @authorize(policy: "GraphQL.Permission.All")
     @cost(weight: "10")
   edit(input: PatchProducerInput!, producerId: Int!): Producer!
@@ -1031,17 +1027,20 @@ type ProducerQueries {
   search(input: ProducerSearchInput!): [Producer!]! @cost(weight: "10")
 }
 
-type ProducerSupplierMapping {
+type ProducerSourceMapping {
   id: Int!
   producer: Producer!
-  supplier: String!
-  supplierProducerName: String!
+  source: String!
+  sourceProducerName: String!
 }
 
 type Product {
   alsoBought: [Product!]! @cost(weight: "10")
   availableStock(input: ProductAvailableStocksInput!): Int! @cost(weight: "10")
   characteristics: [ProductCharacteristic!]! @cost(weight: "10")
+  competitorOffers(input: ProductCompetitorOffersInput!): [PriceOffer!]!
+    @authorize(policy: "GraphQL.Permission.All")
+    @cost(weight: "10")
   contents: [ProductLink!]! @cost(weight: "10")
   crosses(input: ProductCrossesInput!): [Product!]! @cost(weight: "10")
   description: String @cost(weight: "10")
@@ -1059,7 +1058,6 @@ type Product {
     @cost(weight: "10")
   pair: Product @cost(weight: "10")
   parents: [ProductLink!]! @cost(weight: "10")
-  competitorOffers(currencyId: Int!): [PriceOffer!]!
   priceOfferHistory(input: PriceOfferHistoryInput!): PriceOfferHistory!
     @authorize(policy: "GraphQL.Permission.All")
     @cost(weight: "10")
@@ -1322,7 +1320,7 @@ type ResolvedProductReference {
   product: Product
   productId: Int
   sku: String!
-  supplier: String
+  source: String
 }
 
 type Role {
@@ -1895,10 +1893,10 @@ input CreateProducerInput {
   name: String!
 }
 
-input CreateProducerSupplierMappingInput {
+input CreateProducerSourceMappingInput {
   producerId: Int!
-  supplier: String!
-  supplierProducerName: String!
+  source: String!
+  sourceProducerName: String!
 }
 
 input CreateProductInput {
@@ -2337,6 +2335,12 @@ input PatchStorageInput {
   type: GqlPatchFieldOfStorageTypeInput
 }
 
+input PriceOfferSortBy {
+  argument: String
+  field: PriceOfferSortField!
+  isDescending: Boolean!
+}
+
 input PriceOfferHistoryInput {
   currencyId: Int
   cursor: GqlCursorOfNullableOfDateTimeInput!
@@ -2406,6 +2410,13 @@ input ProductLinkageInput {
   productId: Int!
 }
 
+input ProductCompetitorOffersInput {
+  currencyId: Int!
+  pagination: PaginationInput!
+  sortBy: [PriceOfferSortBy!]
+  sources: [String!]!
+}
+
 input ProductOffersInput {
   currencyId: Int!
   pagination: PaginationInput!
@@ -2423,7 +2434,7 @@ input ProductPriceOptionSortBy {
 input ProductReferenceInput {
   producerName: String!
   sku: String!
-  supplier: String
+  source: String
 }
 
 input ProductSaleHistoryInput {
@@ -2859,6 +2870,12 @@ enum LogicalOperation {
   OR
 }
 
+enum MarketSourceRole {
+  SUPPLIER
+  COMPETITOR
+  OWN
+}
+
 enum OrderFulfillmentStatus {
   NONE
   PARTIAL
@@ -2937,6 +2954,16 @@ enum ProductLinkageType {
   FULL_CROSS
   FULL_LEFT_TO_RIGHT_CROSS
   FULL_RIGHT_TO_LEFT_CROSS
+}
+
+enum PriceOfferSortField {
+  AVAILABLE_QUANTITY
+  DELIVERY_DAYS
+  DELIVERY_PROBABILITY
+  GUARANTEED_DELIVERY_DAYS
+  PURCHASE_PRICE
+  SOURCE
+  UPDATED_AT
 }
 
 enum ProductPriceOptionSortField {

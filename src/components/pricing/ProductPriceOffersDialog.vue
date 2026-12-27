@@ -69,14 +69,9 @@
             </el-select>
           </el-form-item>
 
-          <el-form-item v-if="competitors && competitorTable && competitorTable.sources.size > 1" :label="t('market.source')">
-            <el-select v-model="competitorSource" clearable filterable :placeholder="t('priceOffers.allSources')">
-              <el-option v-for="[key, name] in competitorTable.sources" :key="key" :label="name" :value="key" />
-            </el-select>
-          </el-form-item>
-          <el-form-item v-if="!competitors && directory.allowed" :label="t('market.source')">
+          <el-form-item v-if="directory.allowed" :label="t('market.source')">
             <el-select
-              v-model="selectedSources"
+              v-model="activeSources"
               :loading="directory.loading"
               @visible-change="$event && directory.failed && directory.load()"
               multiple
@@ -87,7 +82,7 @@
               :placeholder="t('priceOffers.allSources')"
             >
               <el-option
-                v-for="source in sourceOptions"
+                v-for="source in (competitors ? competitorOptions : sourceOptions)"
                 :key="source.key"
                 :label="source.name"
                 :value="source.key"
@@ -110,7 +105,7 @@
         </el-tooltip>
       </section>
 
-      <CompetitorOffers v-if="competitors && modelValue" ref="competitorTable" v-model:source="competitorSource" :product-id="productId"
+      <CompetitorOffers v-if="competitors && modelValue" ref="competitorTable" :sources="competitorSources" :product-id="productId"
         :currency-id="selectedCurrencyId" :currency-sign="selectedCurrency?.currencySign" />
       <el-alert
         v-if="!competitors && !canLoadOffers"
@@ -306,10 +301,18 @@ const { hasPermission } = usePermissions()
 const detailed = computed(() => hasPermission('PRICES_GET_DETAILED'))
 const tab = ref('SUPPLIER')
 const competitors = computed(() => detailed.value && tab.value === 'COMPETITOR')
-const competitorSource = ref<string>()
+const competitorSources = ref<string[]>([])
+const activeSources = computed({
+  get: () => competitors.value ? competitorSources.value : selectedSources.value,
+  set: (keys: string[]) => {
+    if (competitors.value) competitorSources.value = keys
+    else selectedSources.value = keys
+  },
+})
 const competitorTable = ref<InstanceType<typeof CompetitorOffers>>()
 const historyOpen = ref(false)
 const { sources: sourceOptions, directory } = useMarketSources(['SUPPLIER', 'OWN'], () => props.modelValue)
+const { sources: competitorOptions } = useMarketSources(['COMPETITOR'], competitors)
 function currencyLabel(currency: CurrencyModel) {
   return `${currency.name} (${currency.currencySign})`
 }
@@ -457,7 +460,7 @@ watch(
     if (!isOpen) {
       historyOpen.value = false
       tab.value = 'SUPPLIER'
-      competitorSource.value = undefined
+      competitorSources.value = []
       requestId++
       isLoading.value = false
       return
