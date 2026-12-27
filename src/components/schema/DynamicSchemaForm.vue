@@ -97,6 +97,19 @@
           @update:model-value="(value: string | null) => setFieldValue(field.name, value ? schemaMonthToUtc(value) : null)"
         />
 
+        <MarketSourceSelector
+          v-else-if="schemaEntity(field) === 'MarketSource' && field.control === 'EntitySelector'"
+          :model-value="dateFieldValue(field.name)" clearable
+          @update:model-value="value => setFieldValue(field.name, value || null)"
+        />
+        <el-select
+          v-else-if="schemaEntity(field) === 'MarketSourceRole' && field.control === 'EnumSelector'"
+          :model-value="marketRoles(dateFieldValue(field.name))" multiple clearable
+          :placeholder="t('market.ALL')"
+          @update:model-value="(values: string[]) => setFieldValue(field.name, values.join(', ') || null)"
+        >
+          <el-option v-for="role in ['Supplier', 'Competitor', 'Own']" :key="role" :value="role" :label="t('market.' + role.toUpperCase())" />
+        </el-select>
         <el-select
           v-else-if="hasSchemaEnumOptions(field)"
           :model-value="enumFieldValue(field)"
@@ -225,6 +238,7 @@
 import { onBeforeUnmount } from 'vue'
 import { InfoFilled } from '@element-plus/icons-vue'
 import SchemaObjectEditor from './SchemaObjectEditor.vue'
+import MarketSourceSelector from '@/components/selectors/MarketSourceSelector.vue'
 import StorageSelector from '@/components/selectors/StorageSelector.vue'
 import SchemaPartySelector from './SchemaPartySelector.vue'
 import SchemaEntityArraySelector from './SchemaEntityArraySelector.vue'
@@ -305,6 +319,11 @@ function fieldLabel(field: DynamicSchemaField) {
 function textFieldValue(name: string): string | number | undefined {
   const value = props.modelValue[name]
   return typeof value === 'string' || typeof value === 'number' ? value : undefined
+}
+
+// The schema-driven JSON input uses a .NET flags enum, unlike the GraphQL roles array.
+function marketRoles(value?: string) {
+  return value?.split(',').map(role => role.trim()).filter(role => role && role !== 'None') ?? []
 }
 
 function dateFieldValue(name: string): string | undefined {

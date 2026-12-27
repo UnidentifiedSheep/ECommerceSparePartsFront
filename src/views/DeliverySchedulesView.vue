@@ -74,8 +74,8 @@ import DataLoadError from '@/components/common/DataLoadError.vue'
 import DeliveryScheduleEditor from '@/components/logistics/DeliveryScheduleEditor.vue'
 import DeliveryScheduleCalendar from '@/components/logistics/DeliveryScheduleCalendar.vue'
 import { getDeliverySchedules, deleteDeliverySchedule, changeDeliveryException, type DeliverySchedule } from '@/services/api/deliverySchedules'
-import type { Supplier } from '@/graphql/generated/graphql'
-import { deliverySuppliers, shiftDeliveryTime, deliveryDateOffset, shiftDeliveryWeekdays } from '@/utils/deliverySchedule'
+import { useMarketSources } from '@/composables/useMarketSources'
+import { shiftDeliveryTime, deliveryDateOffset, shiftDeliveryWeekdays } from '@/utils/deliverySchedule'
 import { classifyDataLoadError, type DataLoadErrorKind } from '@/utils/dataLoadError'
 import { usePermissions } from '@/composables/usePermissions'
 import { useI18n } from '@/i18n'
@@ -131,7 +131,7 @@ function loadNearEnd() { const el = scrollElement.value; if (el && !error.value 
 watch([loading, scrollElement], async () => { await nextTick(); loadNearEnd() }, { flush: 'post' })
 useResizeObserver(scrollElement, loadNearEnd)
 function scheduleKey(row: DeliverySchedule) { return JSON.stringify([row.supplier, row.storageCode]) }
-function supplierLabel(supplier: Supplier) { return deliverySuppliers.find(item => item.value === supplier)?.label ?? supplier }
+const { label: supplierLabel } = useMarketSources(['SUPPLIER'])
 function matchesSearch(row: DeliverySchedule) {
   const label = `${supplierLabel(row.supplier)} ${row.storageCode}`.toLowerCase()
   return searchTerm.value.split(/\s+/).every(part => label.includes(part))
@@ -201,7 +201,7 @@ async function setException(schedule: DeliverySchedule, date: string, add: boole
 }
 async function remove(row: DeliverySchedule) {
   if (deleting.value || !canEdit.value) return
-  try { await ElMessageBox.confirm(t('deliverySchedules.deleteConfirm', { code: row.storageCode, supplier: deliverySuppliers.find(item => item.value === row.supplier)?.label || row.supplier }), t('common.actions.delete'), { type: 'warning' }) } catch { return }
+  try { await ElMessageBox.confirm(t('deliverySchedules.deleteConfirm', { code: row.storageCode, supplier: supplierLabel(row.supplier) }), t('common.actions.delete'), { type: 'warning' }) } catch { return }
   deleting.value = true
   try {
     await deleteDeliverySchedule(row.supplier, row.storageCode)

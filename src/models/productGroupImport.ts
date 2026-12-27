@@ -1,3 +1,4 @@
+import { importSource, legacySuppliers } from './marketSource'
 import type { Supplier } from '@/models/producerModel'
 
 export const importLimits = { groups: 100, perGroup: 1000, total: 5000, text: 2_000_000 }
@@ -31,7 +32,7 @@ export function importProductKey(row: ProductImportRow) { return `${row.producer
 
 function object(value: unknown): value is Record<string, unknown> { return value !== null && typeof value === 'object' && !Array.isArray(value) }
 
-export function parseProductImport(text: string): ProductImportGroup[] {
+export function parseProductImport(text: string, keys: string[] = legacySuppliers): ProductImportGroup[] {
   if (text.length > importLimits.text) throw new ProductImportIssue('textLimit')
   let parsed: unknown
   try { parsed = JSON.parse(text) } catch { throw new ProductImportIssue('json') }
@@ -50,8 +51,7 @@ export function parseProductImport(text: string): ProductImportGroup[] {
     let supplier: Supplier | null = null
     if (group.supplier != null && group.supplier !== '') {
       if (typeof group.supplier !== 'string') throw new ProductImportIssue('supplier', { group: groupNumber })
-      const suppliers = new Map<string, Supplier>([['armtek', 'Armtek'], ['favoritparts', 'FavoritParts'], ['tmtr', 'Tmtr']])
-      supplier = suppliers.get(group.supplier.replace(/[_\s-]/g, '').toLowerCase()) ?? null
+      supplier = importSource(group.supplier, keys) ?? null
       if (!supplier) throw new ProductImportIssue('supplier', { group: groupNumber })
     }
     const seen = new Map<string, ProductImportRow>()

@@ -17,6 +17,13 @@
     </template>
 
     <div class="price-offers-dialog__body">
+      <div v-if="detailed" class="flex flex-wrap items-center justify-between gap-2">
+        <el-radio-group v-model="tab" :aria-label="t('market.role')">
+          <el-radio-button value="SUPPLIER">{{ t('market.SUPPLIER') }}</el-radio-button>
+          <el-radio-button value="COMPETITOR">{{ t('market.COMPETITOR') }}</el-radio-button>
+        </el-radio-group>
+        <el-button plain @click="historyOpen = true">{{ t('priceHistory.open') }}</el-button>
+      </div>
       <section class="price-offers-context">
         <div class="price-offers-context__fields">
           <el-form-item :label="t('common.labels.currency')">
@@ -37,7 +44,7 @@
             </el-select>
           </el-form-item>
 
-          <el-form-item :label="t('common.labels.storage')">
+          <el-form-item v-if="!competitors" :label="t('common.labels.storage')">
             <el-select
               v-model="selectedStorageCode"
               :disabled="lockContext"
@@ -62,9 +69,16 @@
             </el-select>
           </el-form-item>
 
-          <el-form-item :label="t('priceOffers.source')">
+          <el-form-item v-if="competitors && competitorTable && competitorTable.sources.size > 1" :label="t('market.source')">
+            <el-select v-model="competitorSource" clearable filterable :placeholder="t('priceOffers.allSources')">
+              <el-option v-for="[key, name] in competitorTable.sources" :key="key" :label="name" :value="key" />
+            </el-select>
+          </el-form-item>
+          <el-form-item v-if="!competitors && directory.allowed" :label="t('market.source')">
             <el-select
               v-model="selectedSources"
+              :loading="directory.loading"
+              @visible-change="$event && directory.failed && directory.load()"
               multiple
               collapse-tags
               collapse-tags-tooltip
@@ -74,9 +88,9 @@
             >
               <el-option
                 v-for="source in sourceOptions"
-                :key="source"
-                :label="sourceLabel(source)"
-                :value="source"
+                :key="source.key"
+                :label="source.name"
+                :value="source.key"
               />
             </el-select>
           </el-form-item>
@@ -85,26 +99,28 @@
         <el-tooltip :content="t('common.actions.refresh')" placement="top">
           <el-button
             :icon="Refresh"
-            :loading="isLoading"
+            :loading="competitors ? competitorTable?.loading : isLoading"
             class="price-offers-refresh"
             plain
             :aria-label="t('common.actions.refresh')"
-            @click="reloadOffers"
+            @click="competitors ? competitorTable?.reload() : reloadOffers()"
           >
             <span class="price-offers-refresh__label">{{ t('common.actions.refresh') }}</span>
           </el-button>
         </el-tooltip>
       </section>
 
+      <CompetitorOffers v-if="competitors && modelValue" ref="competitorTable" v-model:source="competitorSource" :product-id="productId"
+        :currency-id="selectedCurrencyId" :currency-sign="selectedCurrency?.currencySign" />
       <el-alert
-        v-if="!canLoadOffers"
+        v-if="!competitors && !canLoadOffers"
         type="info"
         show-icon
         :closable="false"
         :title="t('priceOffers.selectContext')"
       />
 
-      <div v-loading="isLoading" class="price-offers-list">
+      <div v-if="!competitors" v-loading="isLoading" class="price-offers-list">
         <DataLoadError v-if="loadError" :error="loadError" @retry="prepareContextAndLoadOffers" />
         <div v-else-if="offers.length > 0" class="price-offers-table">
           <div class="price-offers-table__header">
@@ -133,10 +149,10 @@
             </div>
 
             <div class="price-offer-source">
-              <strong>{{ sourceLabel(option.offer.source) }}</strong>
-              <span>{{ option.offer.offerForStorage }}</span>
+              <strong>{{ option.offer.source.name }}</strong>
+              <span>{{ option.offer.warehouseName || option.offer.offerForStorage }}</span>
               <el-tooltip :content="`${t('priceOffers.offerId')}: ${option.priceOfferId}`" placement="top">
-                <em>{{ shortId(option.priceOfferId) }}</em>
+                <em>{{ t('market.updated') }} · {{ formatShortDateTime(option.offer.updatedAt) }}</em>
               </el-tooltip>
             </div>
 
@@ -155,7 +171,7 @@
               </span>
             </div>
             <div class="price-offer-cell price-offer-delivery" :data-label="t('priceOffers.deliveryDates')">
-              <strong v-if="option.offer.source === 'OurWarehouse' && option.offer.availableQuantity > 0">{{ t('priceOffers.inStock') }}</strong>
+              <strong v-if="option.offer.source.roles.some(info => info.role === 'OWN') && option.offer.availableQuantity > 0">{{ t('priceOffers.inStock') }}</strong>
               <strong v-else>{{ formatShortDateTime(option.offer.deliveryDate) }}</strong>
               <span v-if="option.offer.guaranteedDeliveryDate">
                 {{ t('priceOffers.guaranteedCompact', { date: formatShortDateTime(option.offer.guaranteedDeliveryDate) }) }}
@@ -188,16 +204,19 @@
 
     <template #footer>
       <div class="price-offers-footer">
-        <ZeroPagination
+        <ZeroPagination v-if="!competitors"
           v-model:page="page"
           v-model:size="size"
           :has-next="hasNext"
           :sizes="[10, 20, 50]"
         />
-        <el-button @click="emit('update:modelValue', false)">{{ t('common.actions.close') }}</el-button>
+        <el-button class="ml-auto" @click="emit('update:modelValue', false)">{{ t('common.actions.close') }}</el-button>
       </div>
     </template>
   </el-dialog>
+  <ProductPriceHistoryDialog v-if="historyOpen && modelValue && detailed" v-model="historyOpen"
+    :product-id="productId" :product-label="productLabel" :initial-currency="selectedCurrencyId"
+    :initial-role="competitors ? 'COMPETITOR' : 'ALL'" />
 </template>
 
 <script setup lang="ts">
@@ -208,11 +227,11 @@ import ZeroPagination from '@/components/common/ZeroPagination.vue'
 import DataLoadError from '@/components/common/DataLoadError.vue'
 import { classifyDataLoadError, type DataLoadErrorKind } from '@/utils/dataLoadError'
 import type { CurrencyModel } from '@/models/currencyModel.ts'
-import {
-  PriceOfferSource,
-  type PriceOptionModel,
-  type PriceOfferSource as PriceOfferSourceValue,
-} from '@/models/priceOfferModel.ts'
+import type { PriceOptionModel } from '@/models/priceOfferModel'
+import { useMarketSources } from '@/composables/useMarketSources'
+import { usePermissions } from '@/composables/usePermissions'
+import CompetitorOffers from './CompetitorOffers.vue'
+import ProductPriceHistoryDialog from './ProductPriceHistoryDialog.vue'
 import type { StorageModel } from '@/models/storageModel.ts'
 import { getCurrencies } from '@/services/api/currencies.ts'
 import { getPriceOffersForProduct } from '@/services/api/priceOffers.ts'
@@ -268,7 +287,7 @@ const HeaderTooltip = defineComponent({
 const offers = ref<PriceOptionModel[]>([])
 const currencies = ref<CurrencyModel[]>([])
 const storages = ref<StorageModel[]>([])
-const selectedSources = ref<PriceOfferSourceValue[]>([])
+const selectedSources = ref<string[]>([])
 const selectedCurrencyId = ref<number>()
 const selectedStorageCode = ref('')
 const page = ref(0)
@@ -283,23 +302,20 @@ let requestId = 0
 
 const selectedCurrency = computed(() => currencies.value.find((currency) => currency.id === selectedCurrencyId.value))
 const canLoadOffers = computed(() => Boolean(props.productId && selectedCurrencyId.value && selectedStorageCode.value))
-const sourceOptions: PriceOfferSourceValue[] = [
-  PriceOfferSource.OurWarehouse,
-  PriceOfferSource.Armtek,
-  PriceOfferSource.FavoriteParts,
-  PriceOfferSource.Tmtr,
-]
-
+const { hasPermission } = usePermissions()
+const detailed = computed(() => hasPermission('PRICES_GET_DETAILED'))
+const tab = ref('SUPPLIER')
+const competitors = computed(() => detailed.value && tab.value === 'COMPETITOR')
+const competitorSource = ref<string>()
+const competitorTable = ref<InstanceType<typeof CompetitorOffers>>()
+const historyOpen = ref(false)
+const { sources: sourceOptions, directory } = useMarketSources(['SUPPLIER', 'OWN'], () => props.modelValue)
 function currencyLabel(currency: CurrencyModel) {
   return `${currency.name} (${currency.currencySign})`
 }
 
 function offerCurrency(option: PriceOptionModel) {
   return currencies.value.find((currency) => currency.id === option.offer.currencyId)
-}
-
-function sourceLabel(source: PriceOfferSourceValue) {
-  return t(`priceOffers.sources.${source}`)
 }
 
 function probabilityClass(value: number) {
@@ -338,10 +354,6 @@ function formatShortDateTime(value?: string | null) {
     hour: '2-digit',
     minute: '2-digit',
   })
-}
-
-function shortId(id: string) {
-  return id.length > 8 ? `${id.slice(0, 8)}...` : id
 }
 
 async function loadDictionaries() {
@@ -405,6 +417,7 @@ async function prepareContextAndLoadOffers() {
 }
 
 async function loadOffers() {
+  if (competitors.value) return
   const currentRequestId = ++requestId
   loadError.value = null
   if (!canLoadOffers.value) {
@@ -441,7 +454,14 @@ async function loadOffers() {
 watch(
   () => props.modelValue,
   async (isOpen) => {
-    if (!isOpen) { requestId++; isLoading.value = false; return }
+    if (!isOpen) {
+      historyOpen.value = false
+      tab.value = 'SUPPLIER'
+      competitorSource.value = undefined
+      requestId++
+      isLoading.value = false
+      return
+    }
 
     await prepareContextAndLoadOffers()
   },
@@ -466,7 +486,7 @@ watch(
   },
 )
 
-watch([selectedCurrencyId, selectedStorageCode, selectedSources], async () => {
+watch([selectedCurrencyId, selectedStorageCode, selectedSources, competitors], async () => {
   if (!props.modelValue || isPreparingContext) return
   page.value = 0
   await loadOffers()

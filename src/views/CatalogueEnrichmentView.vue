@@ -115,7 +115,7 @@
                   v-for="(supplier, supplierIndex) in candidateSuppliers(candidate)"
                   :key="supplier"
                 >
-                  <span class="supplier-source-label" :class="supplierColorClass(supplier)">
+                  <span class="supplier-source-label" :style="{ color: sourceColor(supplier) }">
                     {{ supplierLabel(supplier) }}
                   </span>
                   <span
@@ -245,7 +245,7 @@
                     v-for="(supplier, supplierIndex) in nameUsageSuppliers(group)"
                     :key="supplier"
                   >
-                    <span class="supplier-source-label" :class="supplierColorClass(supplier)">
+                    <span class="supplier-source-label" :style="{ color: sourceColor(supplier) }">
                       {{ supplierLabel(supplier) }}
                     </span>
                     <span
@@ -274,7 +274,7 @@
                 <template #default="{ row }">
                   <span
                     class="supplier-source-label"
-                    :class="supplierColorClass(row.supplier)"
+                    :style="{ color: sourceColor(row.supplier) }"
                   >
                     {{ supplierLabel(row.supplier) }}
                   </span>
@@ -397,7 +397,7 @@
                           :key="`${source.supplier}:${source.producer}`"
                           class="supplier-cross-source"
                         >
-                          <span class="supplier-source-label" :class="supplierColorClass(source.supplier)">
+                          <span class="supplier-source-label" :style="{ color: sourceColor(source.supplier) }">
                             {{ supplierLabel(source.supplier) }}
                           </span>
                           · {{ source.producer }}
@@ -434,6 +434,8 @@
 </template>
 
 <script setup lang="ts">
+import { useMarketSources } from '@/composables/useMarketSources'
+import { sourceColor } from '@/models/marketSource'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { ArrowLeft, ArrowRight, CircleCheckFilled, Close, Refresh, Search, WarningFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
@@ -567,9 +569,7 @@ function queryMappingStatus(value: unknown): CandidateMappingStatus | undefined 
   return value === 'ALL' || value === 'MAPPED' || value === 'UNMAPPED' ? value : undefined
 }
 
-function supplierLabel(supplier: Supplier) {
-  return t(`producers.suppliers.${supplier}`)
-}
+const { label: supplierLabel } = useMarketSources()
 
 function candidateSuppliers(candidate: CatalogueCandidateReviewModel): Supplier[] {
   return [...new Set(candidate.supplierProducts.map((item) => item.supplier))]
@@ -577,10 +577,6 @@ function candidateSuppliers(candidate: CatalogueCandidateReviewModel): Supplier[
 
 function nameUsageSuppliers(group: CatalogueNameGroup): Supplier[] {
   return [...new Set(group.usages.map((usage) => usage.supplier))]
-}
-
-function supplierColorClass(supplier: Supplier) {
-  return `supplier-source-label--${supplier.toLocaleLowerCase()}`
 }
 
 function productInitial(name: string) {
@@ -960,9 +956,6 @@ onMounted(async () => {
 .candidate-name-group > strong { color: #0f172a; font-size: 13px; line-height: 1.45; }
 .candidate-name-usages { display: flex; flex-wrap: wrap; gap: 5px; color: #475569; font-size: 13px; }
 .supplier-source-label { display: inline; min-width: 0; color: #475569; font-size: inherit; font-weight: 650; white-space: nowrap; }
-.supplier-source-label--armtek { color: #047857; }
-.supplier-source-label--favoritparts { color: #2563eb; }
-.supplier-source-label--tmtr { color: #6d28d9; }
 .supplier-source-separator { color: #94a3b8; font-weight: 400; }
 .supplier-products-table { width: 100%; }
 .supplier-products-table :deep(th.el-table__cell) { background: #f8fafc; color: #64748b; font-size: 12px; font-weight: 650; }

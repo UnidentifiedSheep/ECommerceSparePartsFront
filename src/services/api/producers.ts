@@ -91,9 +91,8 @@ export interface CreateProducerSupplierMappingResponse {
   producerSupplierMapping: ProducerSupplierMappingModel
 }
 
-const supplierValues = { Armtek: 'ARMTEK', FavoritParts: 'FAVORIT_PARTS', Tmtr: 'TMTR' } as const
 function mapSupplierMapping(item: { id: number; producer: { id: number }; supplier: string; supplierProducerName: string }): ProducerSupplierMappingModel {
-  const supplier = item.supplier === 'ARMTEK' ? 'Armtek' : item.supplier === 'FAVORIT_PARTS' ? 'FavoritParts' : 'Tmtr'
+  const { supplier } = item
   return { id: item.id, producerId: item.producer.id, supplier, supplierProducerName: item.supplierProducerName }
 }
 
@@ -158,7 +157,7 @@ export async function getProducerSupplierMappings(
 export async function createProducerSupplierMapping(
   req: CreateProducerSupplierMappingRequest,
 ): Promise<CreateProducerSupplierMappingResponse> {
-  const { data } = await operationRequest(graphqlClient.mutate({ mutation: CreateProducerSupplierMappingDocument, variables: { input: { ...req, supplier: supplierValues[req.supplier] } } }))
+  const { data } = await operationRequest(graphqlClient.mutate({ mutation: CreateProducerSupplierMappingDocument, variables: { input: req } }))
   if (!data) throw new Error('Producer mapping creation returned no data')
   return { producerSupplierMapping: mapSupplierMapping(data.producers.createSupplierMapping) }
 }

@@ -45,12 +45,12 @@ describe('administration GraphQL migration', () => {
   it('preserves alias paging and filters supplier mappings after reading nested producer IDs', async () => {
     query.mockResolvedValueOnce({ data: { producers: { byId: { aliases: ['A', 'B', 'C'] } } } } as never)
     expect(await getProducerAliases(7, 1, 2)).toEqual({ aliases: [{ producerId: 7, alias: 'C' }] })
-    const mapping = { id: 3, producer: { id: 7 }, supplier: 'FAVORIT_PARTS', supplierProducerName: 'Man' }
-    query.mockResolvedValueOnce({ data: { producers: { byId: { supplierMappings: [mapping, { ...mapping, id: 4, supplier: 'TMTR' }] } } } } as never)
+    const mapping = { id: 3, producer: { id: 7 }, supplier: 'FavoritParts', supplierProducerName: 'Man' }
+    query.mockResolvedValueOnce({ data: { producers: { byId: { supplierMappings: [mapping, { ...mapping, id: 4, supplier: 'Tmtr' }] } } } } as never)
     expect(await getProducerSupplierMappings({ producerId: 7, suppliers: ['FavoritParts'] })).toEqual({ mappings: [{ id: 3, producerId: 7, supplier: 'FavoritParts', supplierProducerName: 'Man' }] })
     mutate.mockResolvedValueOnce({ data: { producers: { createSupplierMapping: mapping } } } as never)
     await createProducerSupplierMapping({ producerId: 7, supplier: 'FavoritParts', supplierProducerName: 'Man' })
-    expect(variables()).toEqual({ input: { producerId: 7, supplier: 'FAVORIT_PARTS', supplierProducerName: 'Man' } })
+    expect(variables()).toEqual({ input: { producerId: 7, supplier: 'FavoritParts', supplierProducerName: 'Man' } })
   })
 
   it('maps storage enums in both directions and sends only changed fields', async () => {

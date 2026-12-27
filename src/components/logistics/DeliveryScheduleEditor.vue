@@ -1,7 +1,7 @@
 <template>
   <el-dialog v-model="open" :title="t('deliverySchedules.title')" width="min(620px, 96vw)" :before-close="guard.beforeClose">
     <el-form label-position="top" :disabled="busy || !canEdit" @submit.prevent="save">
-      <el-form-item :label="t('deliverySchedules.supplier')" required><el-select v-model="form.supplier" :disabled="!!current"><el-option v-for="supplier in deliverySuppliers" :key="supplier.value" :value="supplier.value" :label="supplier.label" /></el-select></el-form-item>
+      <el-form-item :label="t('deliverySchedules.supplier')" required><MarketSourceSelector v-model="form.supplier" :disabled="!!current" :roles="['SUPPLIER']" /></el-form-item>
       <el-form-item :label="t('deliverySchedules.storageCode')" required>
         <el-input v-if="current" :model-value="current.storageCode" disabled />
         <StorageSelector
@@ -22,7 +22,7 @@
         />
       </el-form-item>
     </el-form>
-    <template #footer><el-button :disabled="busy" @click="guard.requestClose">{{ t('common.actions.close') }}</el-button><el-button v-if="canEdit" type="primary" :loading="busy" :disabled="!form.storageCode || !form.days.length || !form.arrivalTime" @click="save">{{ t('common.actions.save') }}</el-button></template>
+    <template #footer><el-button :disabled="busy" @click="guard.requestClose">{{ t('common.actions.close') }}</el-button><el-button v-if="canEdit" type="primary" :loading="busy" :disabled="!form.storageCode || !form.supplier || !form.days.length || !form.arrivalTime" @click="save">{{ t('common.actions.save') }}</el-button></template>
   </el-dialog>
 </template>
 <script setup lang="ts">
@@ -34,7 +34,8 @@ import { useDialogGuard } from '@/composables/useDialogGuard'
 import StorageSelector from '@/components/selectors/StorageSelector.vue'
 import { StorageType } from '@/enums/storageType'
 import { saveDeliverySchedule, type DeliverySchedule, type DeliveryScheduleInput } from '@/services/api/deliverySchedules'
-import { deliverySuppliers, deliveryWeekDays, shiftDeliveryTime, deliveryDateOffset, shiftDeliveryWeekdays } from '@/utils/deliverySchedule'
+import { deliveryWeekDays, shiftDeliveryTime, deliveryDateOffset, shiftDeliveryWeekdays } from '@/utils/deliverySchedule'
+import MarketSourceSelector from '@/components/selectors/MarketSourceSelector.vue'
 const props = defineProps<{ schedule?: DeliverySchedule }>()
 const open = defineModel<boolean>({ default: false })
 const emit = defineEmits<{ saved: [value: DeliverySchedule, created: boolean] }>()
@@ -43,7 +44,7 @@ const { hasPermission } = usePermissions()
 const canEdit = computed(() => hasPermission('DELIVERY_SCHEDULES_EDIT'))
 const defaultArrivalTime = '23:59:59'
 const form = reactive<Omit<DeliveryScheduleInput, 'storageCode'> & { storageCode?: string }>({
-  supplier: 'ARMTEK', days: [], arrivalTime: defaultArrivalTime,
+  supplier: '', days: [], arrivalTime: defaultArrivalTime,
 })
 const utcOffset = ref(new Date().getTimezoneOffset())
 const localArrivalTime = computed<string>({
@@ -59,7 +60,7 @@ watch(open, value => {
   utcOffset.value = new Date().getTimezoneOffset()
   const schedule = props.schedule
   current.value = schedule
-  form.supplier = schedule?.supplier ?? 'ARMTEK'
+  form.supplier = schedule?.supplier ?? ''
   form.storageCode = schedule?.storageCode
   form.arrivalTime = schedule?.arrivalTime ?? defaultArrivalTime
   form.days = shiftDeliveryWeekdays(schedule?.days ?? [], deliveryDateOffset(form.arrivalTime, -utcOffset.value))
@@ -67,7 +68,7 @@ watch(open, value => {
 })
 async function save() {
   const storageCode = form.storageCode
-  if (busy.value || !canEdit.value || !storageCode || !form.days.length || !form.arrivalTime) return
+  if (busy.value || !canEdit.value || !storageCode || !form.supplier || !form.days.length || !form.arrivalTime) return
   busy.value = true
   try {
     const created = !current.value

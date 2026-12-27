@@ -19,7 +19,7 @@ beforeEach(() => {
   vi.mocked(resolveImportReferences).mockImplementation(async references => references.map(reference => {
     const producerId = reference.producerName === 'UNKNOWN' ? undefined : reference.producerName === 'OTHER' ? 2 : 1
     const product = producerId ? database.get(key(reference.sku, producerId)) : undefined
-    return { sku: reference.sku, producerName: reference.producerName, supplier: reference.supplier === 'Armtek' ? 'ARMTEK' : null, productId: product?.id ?? null,
+    return { sku: reference.sku, producerName: reference.producerName, supplier: reference.supplier, productId: product?.id ?? null,
       producer: producerId ? { id: producerId, name: producerId === 1 ? 'MAN' : 'OTHER' } : null,
       product: product ? { ...product, sku: reference.sku } : null }
   }))

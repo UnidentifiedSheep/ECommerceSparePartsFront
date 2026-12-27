@@ -2,10 +2,10 @@ import { graphqlClient } from '@/services/graphql/client'
 import { operationRequest } from '@/services/graphql/operationErrors'
 import { clampPageSize } from './api'
 import { t } from '@/i18n'
-import { SearchDeliverySchedulesDocument, CreateDeliveryScheduleDocument, UpdateDeliveryScheduleDocument, DeleteDeliveryScheduleDocument, AddDeliveryScheduleExceptionDocument, RemoveDeliveryScheduleExceptionDocument, type DeliveryScheduleFieldsFragment, type CreateDeliveryScheduleInput, type DeliveryScheduleExceptionInput, type Supplier } from '@/graphql/generated/graphql'
+import { SearchDeliverySchedulesDocument, CreateDeliveryScheduleDocument, UpdateDeliveryScheduleDocument, DeleteDeliveryScheduleDocument, AddDeliveryScheduleExceptionDocument, RemoveDeliveryScheduleExceptionDocument, type DeliveryScheduleFieldsFragment, type CreateDeliveryScheduleInput, type DeliveryScheduleExceptionInput } from '@/graphql/generated/graphql'
 export type DeliverySchedule = DeliveryScheduleFieldsFragment
 export type DeliveryScheduleInput = CreateDeliveryScheduleInput
-export async function getDeliverySchedules(input: { suppliers?: Supplier[]; storageCode?: string; page: number; size: number }, signal?: AbortSignal) {
+export async function getDeliverySchedules(input: { suppliers?: string[]; storageCode?: string; page: number; size: number }, signal?: AbortSignal) {
   const { data } = await operationRequest(graphqlClient.query({ query: SearchDeliverySchedulesDocument, variables: { input: { suppliers: input.suppliers ?? [], storageCode: input.storageCode?.trim() || undefined, pagination: { page: input.page, size: clampPageSize(input.size) } } }, fetchPolicy: 'no-cache', context: { fetchOptions: { signal } } }))
   return data.deliverySchedules.search
 }
@@ -25,7 +25,7 @@ export async function saveDeliverySchedule(input: DeliveryScheduleInput, existin
   if (!data) throw new Error(t('deliverySchedules.saveError'))
   return data.deliverySchedules.create
 }
-export async function deleteDeliverySchedule(supplier: Supplier, storageCode: string) {
+export async function deleteDeliverySchedule(supplier: string, storageCode: string) {
   await operationRequest(graphqlClient.mutate({ mutation: DeleteDeliveryScheduleDocument, variables: { supplier, storageCode: storageCode.trim() } }))
 }
 export async function changeDeliveryException(input: DeliveryScheduleExceptionInput, add: boolean): Promise<DeliverySchedule> {

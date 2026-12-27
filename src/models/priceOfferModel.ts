@@ -1,19 +1,14 @@
-export const PriceOfferSource = {
-  OurWarehouse: 'OurWarehouse',
-  Armtek: 'Armtek',
-  FavoriteParts: 'FavoriteParts',
-  Tmtr: 'Tmtr',
-} as const
-
-export type PriceOfferSource = (typeof PriceOfferSource)[keyof typeof PriceOfferSource]
+import type { MarketSource } from './marketSource'
 
 export interface PriceOfferModel {
   id: string
   productId: number
   currencyId: number
-  offerForStorage: string
+  offerForStorage: string | null
+  warehouseName: string | null
+  updatedAt: string
   purchasePrice: number
-  source: PriceOfferSource
+  source: MarketSource
   availableQuantity: number
   minimumPurchaseQuantity: number
   quantityCoefficient: number
