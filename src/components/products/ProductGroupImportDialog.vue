@@ -51,6 +51,7 @@
 </template>
 
 <script setup lang="ts">
+import { useMarketSources } from '@/composables/useMarketSources'
 import { computed, ref, watch } from 'vue'
 import ImportJsonInput from './ImportJsonInput.vue'
 import ImportReviewTable from './ImportReviewTable.vue'
@@ -116,11 +117,15 @@ const actionLabel = computed(() => {
   return t(link ? 'products.groupImport.linkOnly' : 'products.groupImport.start')
 })
 
+const { importKeys } = useMarketSources(['SUPPLIER', 'COMPETITOR'], false)
 async function prepare() {
   if (busy.value || !canRead.value) return
   error.value = ''
   try {
-    groups.value = parseProductImport(raw.value)
+    busy.value = true
+    const keys = await importKeys().finally(() => { busy.value = false })
+    if (!open.value) return
+    groups.value = parseProductImport(raw.value, keys)
     stage.value = 'review'
     progress.value = undefined
     groupIndex.value = 0

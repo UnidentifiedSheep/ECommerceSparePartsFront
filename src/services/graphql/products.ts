@@ -8,7 +8,7 @@ import type { ProductSearchModel } from '@/models/productSearchModel.ts'
 import type { ProducerSearchModel } from '@/models/producerSearchModel.ts'
 import type { CatalogueCandidateSearchModel } from '@/services/api/search.ts'
 import type { CatalogueCandidateReviewModel, SupplierProductModel } from '@/models/catalogueCandidateModel.ts'
-import type { ProducerModel, Supplier } from '@/models/producerModel.ts'
+import type { ProducerModel } from '@/models/producerModel.ts'
 import { graphqlClient } from './client.ts'
 import { operationRequest } from './operationErrors'
 import { gqlSort, type SortExpression } from './sorting'
@@ -139,19 +139,13 @@ function mapProduct(product: GqlProduct): ProductModel {
   return mapped
 }
 
-function mapSupplier(supplier: SupplierProductFieldsFragment['supplier']): Supplier {
-  if (supplier === 'FAVORIT_PARTS') return 'FavoritParts'
-  if (supplier === 'TMTR') return 'Tmtr'
-  return 'Armtek'
-}
-
 function mapSupplierProduct(product: SupplierProductFieldsFragment): SupplierProductModel {
   return {
     id: product.id,
     candidateId: product.candidateId,
     sku: product.sku,
     producer: product.producer,
-    supplier: mapSupplier(product.supplier),
+    supplier: product.supplier,
     names: product.names.map((name) => ({ ...name })),
   }
 }

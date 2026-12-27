@@ -21,10 +21,10 @@
       <section class="rules-panel">
         <div class="rules-toolbar">
           <el-radio-group v-model="activeUsage" :disabled="isLoading || isSaving">
-            <el-radio-button :value="PriceOfferSourceType.Supplier">
+            <el-radio-button :value="PriceApplierUsage.Supplier">
               {{ t('priceAppliers.usage.Supplier') }}
             </el-radio-button>
-            <el-radio-button :value="PriceOfferSourceType.OurWarehouse">
+            <el-radio-button :value="PriceApplierUsage.OurWarehouse">
               {{ t('priceAppliers.usage.OurWarehouse') }}
             </el-radio-button>
           </el-radio-group>
@@ -155,7 +155,7 @@ import PriceApplierEditorDialog from '@/components/pricing/PriceApplierEditorDia
 import { usePermissions } from '@/composables/usePermissions.ts'
 import { useI18n } from '@/i18n'
 import {
-  PriceOfferSourceType,
+  PriceApplierUsage,
   deletePriceApplier,
   getPriceAppliers,
   upsertPriceApplier,
@@ -166,18 +166,18 @@ import {
 
 const { t } = useI18n()
 const { hasPermission } = usePermissions()
-const usages = [PriceOfferSourceType.Supplier, PriceOfferSourceType.OurWarehouse] as const
+const usages = [PriceApplierUsage.Supplier, PriceApplierUsage.OurWarehouse] as const
 
 const appliers = ref<PriceApplierModel[]>([])
-const displayOrder = ref<Record<PriceOfferSourceType, string[]>>({
-  [PriceOfferSourceType.Supplier]: [],
-  [PriceOfferSourceType.OurWarehouse]: [],
+const displayOrder = ref<Record<PriceApplierUsage, string[]>>({
+  [PriceApplierUsage.Supplier]: [],
+  [PriceApplierUsage.OurWarehouse]: [],
 })
-const savedDisplayOrder = ref<Record<PriceOfferSourceType, string[]>>({
-  [PriceOfferSourceType.Supplier]: [],
-  [PriceOfferSourceType.OurWarehouse]: [],
+const savedDisplayOrder = ref<Record<PriceApplierUsage, string[]>>({
+  [PriceApplierUsage.Supplier]: [],
+  [PriceApplierUsage.OurWarehouse]: [],
 })
-const activeUsage = ref<PriceOfferSourceType>(PriceOfferSourceType.Supplier)
+const activeUsage = ref<PriceApplierUsage>(PriceApplierUsage.Supplier)
 const isLoading = ref(false)
 const loadError = ref<DataLoadErrorKind | null>(null)
 const isSaving = ref(false)
@@ -198,9 +198,9 @@ const orderChanged = computed(() => {
   const saved = savedDisplayOrder.value[activeUsage.value]
   return current.length === saved.length && current.some((name, index) => name !== saved[index])
 })
-const suggestedOrders = computed<Record<PriceOfferSourceType, number>>(() => ({
-  [PriceOfferSourceType.Supplier]: nextOrder(PriceOfferSourceType.Supplier),
-  [PriceOfferSourceType.OurWarehouse]: nextOrder(PriceOfferSourceType.OurWarehouse),
+const suggestedOrders = computed<Record<PriceApplierUsage, number>>(() => ({
+  [PriceApplierUsage.Supplier]: nextOrder(PriceApplierUsage.Supplier),
+  [PriceApplierUsage.OurWarehouse]: nextOrder(PriceApplierUsage.OurWarehouse),
 }))
 
 onMounted(loadAppliers)
@@ -238,7 +238,7 @@ function mergeAppliers(items: PriceApplierModel[]) {
 }
 
 function syncDisplayOrders() {
-  const next = {} as Record<PriceOfferSourceType, string[]>
+  const next = {} as Record<PriceApplierUsage, string[]>
   for (const usage of usages) {
     next[usage] = appliers.value
       .filter((applier) => applier.states.some((state) => state.usage === usage))
@@ -260,7 +260,7 @@ function stateFor(applier: PriceApplierModel) {
   return stateForUsage(applier, activeUsage.value)
 }
 
-function stateForUsage(applier: PriceApplierModel, usage: PriceOfferSourceType): PriceApplierStateModel {
+function stateForUsage(applier: PriceApplierModel, usage: PriceApplierUsage): PriceApplierStateModel {
   const state = applier.states.find((candidate) => candidate.usage === usage)
   if (!state) throw new Error(`Missing ${usage} state for ${applier.systemName}`)
   return state
@@ -403,7 +403,7 @@ async function saveOrder() {
   }
 }
 
-function calculateDynamicOrders(items: PriceApplierModel[], usage: PriceOfferSourceType) {
+function calculateDynamicOrders(items: PriceApplierModel[], usage: PriceApplierUsage) {
   const result = new Map<string, number>()
   let previousLocalOrder: number | null = null
   let pending: PriceApplierModel[] = []
@@ -461,7 +461,7 @@ function replaceApplier(saved: PriceApplierModel) {
   existing.states = saved.states
 }
 
-function nextOrder(usage: PriceOfferSourceType) {
+function nextOrder(usage: PriceApplierUsage) {
   const orders = appliers.value
     .flatMap((applier) => applier.states)
     .filter((state) => state.usage === usage)

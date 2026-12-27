@@ -51,6 +51,7 @@
 </template>
 
 <script setup lang="ts">
+import { useMarketSources } from '@/composables/useMarketSources'
 import { computed, onMounted, ref, watch } from 'vue'
 import ImportJsonInput from '@/components/products/ImportJsonInput.vue'
 import ImportReviewTable from '@/components/products/ImportReviewTable.vue'
@@ -149,10 +150,14 @@ function retry() {
   void resolve()
 }
 
+const { importKeys } = useMarketSources(['SUPPLIER'], false)
 async function prepare() {
   if (busy.value || !canRead.value || data.value) return
   try {
-    data.value = parsePurchaseImport(raw.value)
+    busy.value = true
+    const keys = await importKeys().finally(() => { busy.value = false })
+    if (!open.value) return
+    data.value = parsePurchaseImport(raw.value, keys)
   } catch (cause) {
     error.value = message(cause)
     return

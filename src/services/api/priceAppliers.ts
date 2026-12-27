@@ -1,17 +1,17 @@
 import { graphqlClient } from '@/services/graphql/client'
 import { operationRequest } from '@/services/graphql/operationErrors'
-import { PriceAppliersDocument, PriceApplierUpsertDocument, PriceApplierDeleteDocument, type PriceApplierFieldsFragment, type PriceOfferSourceType as GqlUsage } from '@/graphql/generated/graphql'
+import { PriceAppliersDocument, PriceApplierUpsertDocument, PriceApplierDeleteDocument, type PriceApplierFieldsFragment, type PriceApplierUsage as GqlUsage } from '@/graphql/generated/graphql'
 
-export const PriceOfferSourceType = {
+export const PriceApplierUsage = {
   Supplier: 'Supplier',
   OurWarehouse: 'OurWarehouse',
 } as const
 
-export type PriceOfferSourceType = (typeof PriceOfferSourceType)[keyof typeof PriceOfferSourceType]
+export type PriceApplierUsage = (typeof PriceApplierUsage)[keyof typeof PriceApplierUsage]
 
 export interface PriceApplierStateModel {
   priceApplierSystemName: string
-  usage: PriceOfferSourceType
+  usage: PriceApplierUsage
   order: number
   enabled: boolean
 }
@@ -25,7 +25,7 @@ export interface PriceApplierModel {
 }
 
 export interface UpsertPriceApplierStateModel {
-  usage: PriceOfferSourceType
+  usage: PriceApplierUsage
   order: number | null
   enabled: boolean
 }
@@ -37,7 +37,7 @@ export interface UpsertPriceApplierRequest {
   states: UpsertPriceApplierStateModel[]
 }
 
-export async function getPriceAppliers(usage: PriceOfferSourceType): Promise<PriceApplierModel[]> {
+export async function getPriceAppliers(usage: PriceApplierUsage): Promise<PriceApplierModel[]> {
   const { data } = await operationRequest(graphqlClient.query({
     query: PriceAppliersDocument, variables: { usage: gqlUsage(usage) }, fetchPolicy: 'no-cache',
   }))
@@ -59,10 +59,10 @@ export async function deletePriceApplier(systemName: string): Promise<void> {
   await operationRequest(graphqlClient.mutate({ mutation: PriceApplierDeleteDocument, variables: { systemName } }))
 }
 
-function gqlUsage(usage: PriceOfferSourceType): GqlUsage {
-  return usage === PriceOfferSourceType.Supplier ? 'SUPPLIER' : 'OUR_WAREHOUSE'
+function gqlUsage(usage: PriceApplierUsage): GqlUsage {
+  return usage === PriceApplierUsage.Supplier ? 'SUPPLIER' : 'OUR_WAREHOUSE'
 }
 
 function mapApplier(applier: PriceApplierFieldsFragment): PriceApplierModel {
-  return { ...applier, dslLogic: applier.dslLogic ?? null, states: applier.states.map(state => ({ ...state, usage: state.usage === 'SUPPLIER' ? PriceOfferSourceType.Supplier : PriceOfferSourceType.OurWarehouse })) }
+  return { ...applier, dslLogic: applier.dslLogic ?? null, states: applier.states.map(state => ({ ...state, usage: state.usage === 'SUPPLIER' ? PriceApplierUsage.Supplier : PriceApplierUsage.OurWarehouse })) }
 }

@@ -1,5 +1,5 @@
 import { importLimits, normalizedImportSku, type ProductImportGroup, type ProductImportRow } from '@/models/productGroupImport'
-import type { Supplier } from '@/models/producerModel'
+import { importSource, legacySuppliers } from './marketSource'
 import type { CurrencyModel } from '@/models/currencyModel'
 import { importQuantity, importPriceCents } from '@/utils/importNumbers'
 
@@ -10,12 +10,13 @@ export class PurchaseImportIssue extends Error {
 export interface PurchaseImportRow extends ProductImportRow { count: number; price: number; returnedCount: number }
 export interface PurchaseImportData { group: Omit<ProductImportGroup, 'rows'> & { rows: PurchaseImportRow[] }; currency: string | null; partial: boolean }
 function object(value: unknown): value is Record<string, unknown> { return value !== null && typeof value === 'object' && !Array.isArray(value) }
-export function parsePurchaseImport(text: string): PurchaseImportData {
+export function parsePurchaseImport(text: string, keys: string[] = legacySuppliers): PurchaseImportData {
   if (text.length > purchaseImportLimits.text) throw new PurchaseImportIssue('limit')
   let data: unknown
   try { data = JSON.parse(text) } catch { throw new PurchaseImportIssue('json') }
-  const suppliers: Supplier[] = ['Armtek', 'Tmtr', 'FavoritParts']
-  if (!object(data) || data.type !== 'purchase' || typeof data.supplier !== 'string' || !suppliers.includes(data.supplier as Supplier)
+  if (!object(data) || data.type !== 'purchase' || typeof data.supplier !== 'string') throw new PurchaseImportIssue('shape')
+  const supplier = importSource(data.supplier, keys)
+  if (!supplier
     || !Array.isArray(data.products) || !data.products.length || data.partial != null && typeof data.partial !== 'boolean') throw new PurchaseImportIssue('shape')
   if (data.products.length > purchaseImportLimits.rows) throw new PurchaseImportIssue('limit')
   if (data.currency != null && (typeof data.currency !== 'string' || !/^[A-Z]{3}$/.test(data.currency))) throw new PurchaseImportIssue('currency')
@@ -33,7 +34,7 @@ export function parsePurchaseImport(text: string): PurchaseImportData {
     if (name.length > 255) throw new PurchaseImportIssue('reference', row)
     return { key: `purchase:${index}`, sku: value.sku.trim(), producer: value.producer.trim(), name, count, price: cents / 100, returnedCount }
   })
-  return { group: { supplier: data.supplier as Supplier, rows, duplicates: 0, done: false, error: '' }, currency: typeof data.currency === 'string' ? data.currency : null, partial: data.partial === true }
+  return { group: { supplier, rows, duplicates: 0, done: false, error: '' }, currency: typeof data.currency === 'string' ? data.currency : null, partial: data.partial === true }
 }
 export function purchaseCurrencyMatches(code: string | null, currency?: CurrencyModel): boolean {
   if (!code) return true

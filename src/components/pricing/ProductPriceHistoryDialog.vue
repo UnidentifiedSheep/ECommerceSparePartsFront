@@ -8,6 +8,15 @@
   >
     <p class="price-history-product">{{ productLabel }}</p>
     <div class="price-history-controls">
+      <el-radio-group v-model="role" :aria-label="t('market.role')" @change="source = undefined">
+        <el-radio-button v-for="key in roles" :key="key" :value="key">{{ t(`market.${key}`) }}</el-radio-button>
+      </el-radio-group>
+      <el-select v-if="directory.allowed" v-model="source" clearable filterable style="width: 200px"
+        :loading="directory.loading" :placeholder="t('priceOffers.allSources')" :aria-label="t('market.source')">
+        <el-option v-for="item in options" :key="item.key" :label="item.name" :value="item.key" />
+      </el-select>
+    </div>
+    <div class="price-history-controls">
       <el-radio-group v-model="preset" :aria-label="t('priceHistory.period')">
         <el-radio-button value="30">{{ t('priceHistory.days', { count: 30 }) }}</el-radio-button>
         <el-radio-button value="90">{{ t('priceHistory.days', { count: 90 }) }}</el-radio-button>
@@ -20,7 +29,7 @@
         <el-option v-if="!currencies.length" :value="0" :label="t('priceHistory.baseCurrency')" />
         <el-option v-for="currency in currencies" :key="currency.id" :value="currency.id" :label="currency.code" />
       </el-select>
-      <div v-if="canListStorages" class="price-history-storage">
+      <div v-if="canListStorages && role !== 'COMPETITOR'" class="price-history-storage">
         <StorageSelector v-model="storageCode" :placeholder="t('priceHistory.allWarehouses')" />
       </div>
       <div v-if="preset === 'custom'" class="price-history-dates">
@@ -63,6 +72,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from '@/i18n'
+import { useMarketSources } from '@/composables/useMarketSources'
+import { withRoles } from '@/models/marketSource'
 import { usePermissions } from '@/composables/usePermissions'
 import DataLoadError from '@/components/common/DataLoadError.vue'
 import StorageSelector from '@/components/selectors/StorageSelector.vue'
@@ -76,9 +87,14 @@ import { resolveDefaultCurrencyId } from '@/utils/defaultCurrency'
 import { fillTimeSeriesGaps, type TimeSeriesGranularity } from '@/utils/timeSeries'
 
 const open = defineModel<boolean>({ required: true })
-const props = defineProps<{ productId: number; productLabel: string }>()
+const props = defineProps<{ productId: number; productLabel: string; initialCurrency?: number; initialRole?: 'ALL' | 'COMPETITOR' }>()
 const { t } = useI18n()
 const { hasPermission } = usePermissions()
+const { directory, sources } = useMarketSources(['SUPPLIER', 'COMPETITOR'])
+const roles = ['ALL', 'SUPPLIER', 'COMPETITOR'] as const
+const role = ref<typeof roles[number]>(props.initialRole ?? 'ALL')
+const source = ref<string>()
+const options = computed(() => withRoles(sources.value, role.value === 'ALL' ? [] : [role.value]))
 const canListStorages = computed(() => hasPermission('STORAGES_GET'))
 const intervals: TimeSeriesGranularity[] = ['Day', 'Month', 'Year']
 const gqlIntervals = { Day: 'DAY', Month: 'MONTH', Year: 'YEAR' } as const satisfies Record<TimeSeriesGranularity, TimeGranularity>
@@ -107,10 +123,12 @@ const visibleStart = computed(() => {
 const filters = computed<Omit<PriceOfferHistoryInput, 'cursor'>>(() => ({
   granularity: gqlIntervals[granularity.value],
   descending: true,
+  roles: role.value === 'ALL' ? undefined : [role.value],
+  source: source.value || undefined,
   startDate: preset.value === 'custom' ? `${customDates.value[0]}T00:00:00.000Z` : undefined,
   endDate: preset.value === 'custom' ? `${customDates.value[1]}T00:00:00.000Z` : undefined,
   currencyId: currencyId.value || undefined,
-  storageCode: canListStorages.value ? storageCode.value || undefined : undefined,
+  storageCode: canListStorages.value && role.value !== 'COMPETITOR' ? storageCode.value || undefined : undefined,
 }))
 
 const chartPoints = computed(() => {
@@ -176,7 +194,7 @@ onMounted(async () => {
   } else {
     currencies.value = available
   }
-  currencyId.value = resolveDefaultCurrencyId(currencies.value) ?? 0
+  currencyId.value = props.initialCurrency ?? resolveDefaultCurrencyId(currencies.value) ?? 0
 })
 </script>
 

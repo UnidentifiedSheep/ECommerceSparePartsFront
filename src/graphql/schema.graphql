@@ -14,6 +14,7 @@ type Query {
   documents: DocumentQueries!
   jobs: JobQueries!
   jobSchedules: JobScheduleQueries!
+  marketSources: MarketSourceQueries!
   markupGroups: MarkupGroupQueries!
   notifications: NotificationQueries!
   options: OptionQueries!
@@ -330,7 +331,7 @@ type DeliverySchedule {
   exceptions: [LocalDate!]! @cost(weight: "10")
   storage: Storage!
   storageCode: String!
-  supplier: Supplier!
+  supplier: String!
 }
 
 type DeliveryScheduleMutations {
@@ -340,7 +341,7 @@ type DeliveryScheduleMutations {
   create(input: CreateDeliveryScheduleInput!): DeliverySchedule!
     @authorize(policy: "GraphQL.Permission.All")
     @cost(weight: "10")
-  delete(storageCode: String!, supplier: Supplier!): Boolean!
+  delete(storageCode: String!, supplier: String!): Boolean!
     @authorize(policy: "GraphQL.Permission.All")
     @cost(weight: "10")
   removeException(input: DeliveryScheduleExceptionInput!): DeliverySchedule!
@@ -352,7 +353,7 @@ type DeliveryScheduleMutations {
 }
 
 type DeliveryScheduleQueries {
-  byKey(storageCode: String!, supplier: Supplier!): DeliverySchedule
+  byKey(storageCode: String!, supplier: String!): DeliverySchedule
     @authorize(policy: "GraphQL.Permission.All")
     @cost(weight: "10")
   search(input: SearchDeliverySchedulesInput!): [DeliverySchedule!]!
@@ -886,7 +887,7 @@ type PriceApplierQueries {
   bySystemName(systemName: String!): PriceApplier!
     @authorize(policy: "GraphQL.Permission.All")
     @cost(weight: "10")
-  list(usage: PriceOfferSourceType!): [PriceApplier!]!
+  list(usage: PriceApplierUsage!): [PriceApplier!]!
     @authorize(policy: "GraphQL.Permission.All")
     @cost(weight: "10")
 }
@@ -895,7 +896,28 @@ type PriceApplierState {
   enabled: Boolean!
   order: Int!
   priceApplierSystemName: String!
-  usage: PriceOfferSourceType!
+  usage: PriceApplierUsage!
+}
+
+type MarketSourceQueries {
+  list(roles: [MarketSourceRole!]): [MarketSource!]!
+}
+
+type MarketSource {
+  key: String!
+  name: String!
+  roles: [MarketSourceRoleInfo!]!
+}
+
+type MarketSourceRoleInfo {
+  name: String!
+  role: MarketSourceRole!
+}
+
+enum MarketSourceRole {
+  SUPPLIER
+  COMPETITOR
+  OWN
 }
 
 type PriceOffer {
@@ -908,12 +930,16 @@ type PriceOffer {
   guaranteedDeliveryDate: DateTime
   id: UUID!
   minimumPurchaseQuantity: Int!
-  offerForStorage: Storage!
+  deliveryDays: Int
+  guaranteedDeliveryDays: Int
+  offerForStorage: Storage
+  updatedAt: DateTime!
+  warehouseName: String
   orderTill: DateTime
   product: Product!
   purchasePrice: Decimal!
   quantityCoefficient: Int!
-  source: PriceOfferSource!
+  source: MarketSource!
 }
 
 type PriceOfferHistory {
@@ -931,7 +957,7 @@ type PriceOfferHistorySource {
   maxPrice: Decimal!
   minPrice: Decimal!
   offersCount: Int!
-  source: PriceOfferSource!
+  source: String!
 }
 
 type PriceOption {
@@ -1008,7 +1034,7 @@ type ProducerQueries {
 type ProducerSupplierMapping {
   id: Int!
   producer: Producer!
-  supplier: Supplier!
+  supplier: String!
   supplierProducerName: String!
 }
 
@@ -1033,6 +1059,7 @@ type Product {
     @cost(weight: "10")
   pair: Product @cost(weight: "10")
   parents: [ProductLink!]! @cost(weight: "10")
+  competitorOffers(currencyId: Int!): [PriceOffer!]!
   priceOfferHistory(input: PriceOfferHistoryInput!): PriceOfferHistory!
     @authorize(policy: "GraphQL.Permission.All")
     @cost(weight: "10")
@@ -1295,7 +1322,7 @@ type ResolvedProductReference {
   product: Product
   productId: Int
   sku: String!
-  supplier: Supplier
+  supplier: String
 }
 
 type Role {
@@ -1534,7 +1561,7 @@ type SupplierProduct {
   names: [SupplierProductName!]!
   producer: String!
   sku: String!
-  supplier: Supplier!
+  supplier: String!
 }
 
 type SupplierProductName {
@@ -1833,7 +1860,7 @@ input CreateDeliveryScheduleInput {
   arrivalTime: LocalTime!
   days: [DayOfWeek!]!
   storageCode: String!
-  supplier: Supplier!
+  supplier: String!
 }
 
 input CreateGenerationRequestInput {
@@ -1870,7 +1897,7 @@ input CreateProducerInput {
 
 input CreateProducerSupplierMappingInput {
   producerId: Int!
-  supplier: Supplier!
+  supplier: String!
   supplierProducerName: String!
 }
 
@@ -1968,7 +1995,7 @@ input DeleteSaleInput {
 input DeliveryScheduleExceptionInput {
   date: LocalDate!
   storageCode: String!
-  supplier: Supplier!
+  supplier: String!
 }
 
 input DocumentGenerationRequestSortBy {
@@ -2316,7 +2343,8 @@ input PriceOfferHistoryInput {
   descending: Boolean!
   endDate: DateTime
   granularity: TimeGranularity!
-  source: PriceOfferSource
+  roles: [MarketSourceRole!]
+  source: String
   startDate: DateTime
   storageCode: String
 }
@@ -2382,7 +2410,7 @@ input ProductOffersInput {
   currencyId: Int!
   pagination: PaginationInput!
   sortBy: [ProductPriceOptionSortBy!]
-  sources: [PriceOfferSource!]!
+  sources: [String!]!
   storageCode: String!
 }
 
@@ -2395,7 +2423,7 @@ input ProductPriceOptionSortBy {
 input ProductReferenceInput {
   producerName: String!
   sku: String!
-  supplier: Supplier
+  supplier: String
 }
 
 input ProductSaleHistoryInput {
@@ -2444,7 +2472,7 @@ input PurchaseSortBy {
 input RecommendedPriceInput {
   currencyId: Int!
   quantity: Int!
-  sources: [PriceOfferSource!]!
+  sources: [String!]!
   storageCode: String!
 }
 
@@ -2480,7 +2508,7 @@ input SearchCharacteristicsInput {
 input SearchDeliverySchedulesInput {
   pagination: PaginationInput!
   storageCode: String
-  suppliers: [Supplier!]!
+  suppliers: [String!]!
 }
 
 input SearchDocumentsInput {
@@ -2579,7 +2607,7 @@ input UpdateDeliveryScheduleInput {
   arrivalTime: LocalTime!
   days: [DayOfWeek!]!
   storageCode: String!
-  supplier: Supplier!
+  supplier: String!
 }
 
 input UpdateJobScheduleInput {
@@ -2676,7 +2704,7 @@ input UpsertPriceApplierInput {
 input UpsertPriceApplierStateInput {
   enabled: Boolean!
   order: Int
-  usage: PriceOfferSourceType!
+  usage: PriceApplierUsage!
 }
 
 input UpsertProductCharacteristicInput {
@@ -2887,14 +2915,7 @@ enum PhoneType {
   UNKNOWN
 }
 
-enum PriceOfferSource {
-  OUR_WAREHOUSE
-  ARMTEK
-  FAVORITE_PARTS
-  TMTR
-}
-
-enum PriceOfferSourceType {
+enum PriceApplierUsage {
   SUPPLIER
   OUR_WAREHOUSE
 }
@@ -3017,12 +3038,6 @@ enum StorageContentSortField {
 enum StorageType {
   WAREHOUSE
   SUPPLIER_STORAGE
-}
-
-enum Supplier {
-  ARMTEK
-  FAVORIT_PARTS
-  TMTR
 }
 
 enum SystemTransactionDirection {

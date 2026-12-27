@@ -1,5 +1,4 @@
-import type { DayOfWeek, Supplier } from '@/graphql/generated/graphql'
-export const deliverySuppliers: Array<{ value: Supplier; label: string }> = [{ value: 'ARMTEK', label: 'Armtek' }, { value: 'FAVORIT_PARTS', label: 'Favorit Parts' }, { value: 'TMTR', label: 'Truck Motors' }]
+import type { DayOfWeek } from '@/graphql/generated/graphql'
 export const deliveryWeekDays: DayOfWeek[] = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']
 
 // A recurring time has no date. Apply a fixed offset for the current view

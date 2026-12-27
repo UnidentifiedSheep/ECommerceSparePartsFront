@@ -51,7 +51,7 @@ mutation MarkupGroupDelete($id: Int!) {
   markupGroups { delete(id: $id) }
 }
 
-query PriceAppliers($usage: PriceOfferSourceType!) {
+query PriceAppliers($usage: PriceApplierUsage!) {
   priceAppliers { list(usage: $usage) { ...PriceApplierFields } }
 }
 
@@ -93,7 +93,9 @@ query ProductPriceOffers($id: Int!, $input: ProductOffersInput!) {
           currency { id }
           offerForStorage { code }
           purchasePrice
-          source
+          source { ...MarketSourceFields }
+          warehouseName
+          updatedAt
           availableQuantity
           minimumPurchaseQuantity
           quantityCoefficient
@@ -104,6 +106,33 @@ query ProductPriceOffers($id: Int!, $input: ProductOffersInput!) {
           orderTill
           expiresAt
         }
+      }
+    }
+  }
+}
+
+fragment MarketSourceFields on MarketSource {
+  key
+  name
+  roles { role name }
+}
+
+query MarketSources {
+  marketSources { list { ...MarketSourceFields } }
+}
+
+query CompetitorOffers($id: Int!, $currencyId: Int!) {
+  products {
+    byId(id: $id) {
+      competitorOffers(currencyId: $currencyId) {
+        id
+        source { ...MarketSourceFields }
+        warehouseName
+        purchasePrice
+        availableQuantity
+        deliveryDays
+        guaranteedDeliveryDays
+        updatedAt
       }
     }
   }

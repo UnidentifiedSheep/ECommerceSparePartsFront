@@ -9,7 +9,7 @@ export interface ProducerAliasModel {
   alias: string
 }
 
-export type Supplier = 'Armtek' | 'FavoritParts' | 'Tmtr'
+export type Supplier = string
 
 export interface ProducerSupplierMappingModel {
   id: number

@@ -8,8 +8,8 @@
         :aria-pressed="!hiddenSources.includes(source)"
         @click="toggleSource(source)"
       >
-        <span class="price-history-swatch" :style="{ backgroundColor: sourceColors[source] }" aria-hidden="true" />
-        {{ t(`priceOffers.sources.${source}`) }}
+        <span class="price-history-swatch" :style="{ borderTop: lineStyle(source).width + 'px ' + lineStyle(source).type + ' ' + sourceColor(source) }" aria-hidden="true" />
+        {{ label(source) }}
       </button>
     </div>
     <div
@@ -31,7 +31,8 @@ import { DataZoomComponent, GridComponent, TooltipComponent } from 'echarts/comp
 import { CanvasRenderer } from 'echarts/renderers'
 import type { ECharts, EChartsOption } from 'echarts'
 import { useI18n } from '@/i18n'
-import type { PriceOfferSource } from '@/models/priceOfferModel'
+import { useMarketSources } from '@/composables/useMarketSources'
+import { sourceColor } from '@/models/marketSource'
 import type { PriceHistoryPoint } from '@/services/api/priceOffers'
 import { useAppearanceStore } from '@/stores/appearanceStore'
 import type { TimeSeriesGranularity } from '@/utils/timeSeries'
@@ -49,18 +50,21 @@ const props = defineProps<{
 const emit = defineEmits<{ 'load-more': [] }>()
 const { t, locale } = useI18n()
 const appearance = useAppearanceStore()
-const sourceColors: Record<PriceOfferSource, string> = {
-  OurWarehouse: '#475569',
-  Armtek: '#047857',
-  FavoriteParts: '#b45309',
-  Tmtr: '#2563eb',
+const { label, byKey } = useMarketSources()
+function lineStyle(key: string) {
+  const roles = byKey.value.get(key)?.roles
+  return {
+    color: sourceColor(key),
+    width: roles?.some(r => r.role === 'OWN') ? 4 : 2,
+    type: roles?.some(r => r.role === 'COMPETITOR') ? 'dashed' as const : 'solid' as const,
+  }
 }
 const element = ref<HTMLDivElement>()
-const hiddenSources = ref<PriceOfferSource[]>([])
+const hiddenSources = ref<string[]>([])
 const dates = computed(() => props.points.map(point => point.periodStart.slice(0, 10)))
 const sources = computed(() => {
   const available = new Set(props.points.flatMap(point => point.sources.map(source => source.source)))
-  return (Object.keys(sourceColors) as PriceOfferSource[]).filter(source => available.has(source))
+  return [...available].sort()
 })
 const dateFormatter = computed(() => new Intl.DateTimeFormat(locale.value, {
   year: 'numeric',
@@ -89,7 +93,7 @@ function formatTooltip(raw: unknown) {
   return [
     formatDate(point.periodStart),
     ...point.sources.filter(source => !hiddenSources.value.includes(source.source)).map(source => [
-      t(`priceOffers.sources.${source.source}`),
+      label(source.source),
       `${t('priceHistory.average')} ${formatPrice(source.avgPrice)}`,
       `${t('priceHistory.range')} ${formatPrice(source.minPrice)} – ${formatPrice(source.maxPrice)}`,
       t('priceHistory.offerCount', { count: numberFormatter.value.format(source.offersCount) }),
@@ -125,14 +129,14 @@ function render() {
     ] : [],
     series: sources.value.filter(source => !hiddenSources.value.includes(source)).map(source => ({
       id: source,
-      name: t(`priceOffers.sources.${source}`),
+      name: label(source),
       type: 'line',
       data: props.points.map(point => point.sources.find(item => item.source === source)?.avgPrice ?? null),
       connectNulls: false,
       showSymbol: true,
       symbolSize: 4,
-      lineStyle: { color: sourceColors[source], width: 2 },
-      itemStyle: { color: sourceColors[source] },
+      lineStyle: lineStyle(source),
+      itemStyle: { color: sourceColor(source) },
     })),
   }
   chart.setOption(options, { notMerge: true })
@@ -143,7 +147,7 @@ function lowerBound(date: string) {
   return index < 0 ? Math.max(chartDates.length - 1, 0) : index
 }
 
-function toggleSource(source: PriceOfferSource) {
+function toggleSource(source: string) {
   hiddenSources.value = hiddenSources.value.includes(source)
     ? hiddenSources.value.filter(hidden => hidden !== source)
     : [...hiddenSources.value, source]
@@ -172,7 +176,7 @@ function pan(direction: number) {
   chart.dispatchAction({ type: 'dataZoom', start: next * 100 / (chartDates.length - 1), end: (next + width) * 100 / (chartDates.length - 1) })
 }
 
-watch([() => props.points, () => props.currency, hiddenSources, locale, () => appearance.appearance.fontScale], render)
+watch([() => props.points, () => props.currency, hiddenSources, byKey, locale, () => appearance.appearance.fontScale], render)
 onMounted(() => {
   if (!element.value) return
   chart = init(element.value)

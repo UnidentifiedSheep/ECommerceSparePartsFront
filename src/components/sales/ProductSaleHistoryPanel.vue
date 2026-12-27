@@ -47,6 +47,13 @@
           :disabled="disabled"
           @apply="applyRecommendedPrice"
         />
+        <section v-if="!inline && hasPermission('PRICES_GET_DETAILED')" class="market-comparison">
+          <button type="button" :aria-expanded="compare" @click="compare = !compare">
+            {{ t('market.competitors') }} <el-icon><ArrowRight /></el-icon>
+          </button>
+          <CompetitorOffers v-if="compare" ref="comparison" compact :product-id="product.id" :currency-id="currencyId"
+            :currency-sign="currencySign" :sale-price="selectedPrice" />
+        </section>
         <div class="sale-history__filters">
           <div v-if="canRecommend" class="sale-history__title">{{ t('sales.history.title') }}</div>
           <el-button v-if="historyUpdatesPending" size="small" plain @click="refresh">{{ t('common.live.newChanges') }}</el-button>
@@ -159,6 +166,7 @@ import SortableColumnHeader from '@/components/common/SortableColumnHeader.vue'
 import { useMultiSort } from '@/composables/useMultiSort'
 import { useSelectionDebounce } from '@/composables/useSelectionDebounce'
 import { useI18n } from '@/i18n'
+import CompetitorOffers from '@/components/pricing/CompetitorOffers.vue'
 import RecommendedSalePrice from './RecommendedSalePrice.vue'
 import type { AppliedPriceRecommendation } from '@/services/api/priceRecommendation'
 import { usePermissions } from '@/composables/usePermissions'
@@ -186,6 +194,8 @@ const emit = defineEmits<{
 const { hasPermission } = usePermissions()
 const canRecommend = computed(() => !props.readOnly && hasPermission('PRICES_GET_STANDARD', 'PRICES_GET_DETAILED'))
 const appliedEntryId = ref<number>()
+const compare = ref(false)
+const comparison = ref<InstanceType<typeof CompetitorOffers>>()
 const recommendedPriceRef = ref<InstanceType<typeof RecommendedSalePrice>>()
 const isOpen = defineModel<boolean>({ required: true })
 const { locale, t } = useI18n()
@@ -303,6 +313,7 @@ function refreshLiveHistory() {
 function refreshAll() {
   refresh()
   void recommendedPriceRef.value?.refresh()
+  comparison.value?.reload()
 }
 
 function loadNearEnd() {
@@ -395,6 +406,9 @@ watch(
 </script>
 
 <style scoped>
+.market-comparison { flex: none; margin-bottom: 10px; border-block: 1px solid var(--app-border); }
+.market-comparison button { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 8px 12px; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--app-primary); }
+.market-comparison button[aria-expanded=true] .el-icon { transform: rotate(90deg); }
 .sale-history {
   flex: 0 0 var(--history-width, 380px);
   min-width: 0;

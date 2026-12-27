@@ -123,9 +123,9 @@
                   </el-table>
 
                   <el-table v-else :data="supplierMappings" height="100%">
-                    <el-table-column :label="t('producers.supplier')" min-width="105">
+                    <el-table-column :label="t('market.source')" min-width="105">
                       <template #default="{ row }">
-                        {{ t(`producers.suppliers.${row.supplier}`) }}
+                        {{ sourceName(row.supplier) }}
                       </template>
                     </el-table-column>
                     <el-table-column
@@ -208,15 +208,8 @@
       width="520"
     >
       <el-form :disabled="supplierMappingSaving" label-position="top">
-        <el-form-item :label="t('producers.supplier')" required>
-          <el-select v-model="supplierMappingForm.supplier" class="w-full">
-            <el-option
-              v-for="supplier in supplierOptions"
-              :key="supplier"
-              :label="t(`producers.suppliers.${supplier}`)"
-              :value="supplier"
-            />
-          </el-select>
+        <el-form-item :label="t('market.source')" required>
+          <MarketSourceSelector v-model="supplierMappingForm.supplier" :roles="['SUPPLIER', 'COMPETITOR']" />
         </el-form-item>
         <el-form-item :label="t('producers.supplierProducerName')" required>
           <el-input
@@ -229,7 +222,7 @@
         <el-button :disabled="supplierMappingSaving" @click="supplierMappingGuard.requestClose">{{ t('common.actions.cancel') }}</el-button>
         <el-button
           type="primary"
-          :disabled="!supplierMappingForm.supplierProducerName.trim()"
+          :disabled="!supplierMappingForm.supplier || !supplierMappingForm.supplierProducerName.trim()"
           :loading="supplierMappingSaving" @click="saveSupplierMapping"
         >
           {{ t('common.actions.add') }}
@@ -240,6 +233,8 @@
 </template>
 
 <script setup lang="ts">
+import MarketSourceSelector from '@/components/selectors/MarketSourceSelector.vue'
+import { useMarketSources } from '@/composables/useMarketSources'
 import { useDialogGuard } from '@/composables/useDialogGuard'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { usePermissions } from '@/composables/usePermissions.ts'
@@ -314,12 +309,12 @@ const aliasForm = reactive({
   alias: '',
 })
 
-const supplierOptions: Supplier[] = ['Armtek', 'FavoritParts', 'Tmtr']
+const { label: sourceName } = useMarketSources(['SUPPLIER', 'COMPETITOR'])
 const supplierMappingForm = reactive<{
   supplier: Supplier
   supplierProducerName: string
 }>({
-  supplier: 'Armtek',
+  supplier: '',
   supplierProducerName: '',
 })
 
@@ -562,7 +557,7 @@ async function removeAlias(alias: string) {
 
 function openSupplierMappingDialog() {
   if (!canEdit.value) return
-  supplierMappingForm.supplier = 'Armtek'
+  supplierMappingForm.supplier = ''
   supplierMappingForm.supplierProducerName = ''
   supplierMappingDialogOpen.value = true
 }
@@ -577,7 +572,7 @@ async function saveSupplierMapping() {
     if (!canEdit.value) return
     const producer = selectedProducer.value
     const supplierProducerName = supplierMappingForm.supplierProducerName.trim()
-    if (!producer || !supplierProducerName) return
+    if (!producer || !supplierMappingForm.supplier || !supplierProducerName) return
 
     const resp = await createProducerSupplierMapping({
       producerId: producer.id,

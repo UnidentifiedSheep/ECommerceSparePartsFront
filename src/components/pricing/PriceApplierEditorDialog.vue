@@ -82,7 +82,7 @@ import {
   type LogicNode,
 } from '@/components/pricing/jsonLogicBuilder.ts'
 import {
-  PriceOfferSourceType,
+  PriceApplierUsage,
   type PriceApplierModel,
   type UpsertPriceApplierStateModel,
   upsertPriceApplier,
@@ -91,8 +91,8 @@ import {
 const props = defineProps<{
   modelValue: boolean
   applier: PriceApplierModel | null
-  initialUsage: PriceOfferSourceType
-  suggestedOrders: Record<PriceOfferSourceType, number>
+  initialUsage: PriceApplierUsage
+  suggestedOrders: Record<PriceApplierUsage, number>
 }>()
 
 const emit = defineEmits<{
@@ -101,15 +101,15 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const usages = [PriceOfferSourceType.Supplier, PriceOfferSourceType.OurWarehouse] as const
+const usages = [PriceApplierUsage.Supplier, PriceApplierUsage.OurWarehouse] as const
 const isSaving = ref(false)
 const logicRoot = ref<LogicNode>(createNode('variable'))
 const form = reactive({
   name: '',
   systemName: '',
   usages: {
-    [PriceOfferSourceType.Supplier]: false,
-    [PriceOfferSourceType.OurWarehouse]: false,
+    [PriceApplierUsage.Supplier]: false,
+    [PriceApplierUsage.OurWarehouse]: false,
   },
 })
 
