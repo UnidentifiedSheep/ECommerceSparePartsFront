@@ -153,6 +153,12 @@
             <div class="current-job-title">
               <strong>{{ jobDisplayName(row) }}</strong>
               <el-button v-if="row.isWorkflow" class="workflow-link" link type="primary" @click="openWorkflow(row)">
+                <span v-if="row.stepsSummary?.total" class="workflow-progress" aria-hidden="true">
+                  <i class="success" :style="{ flexGrow: row.stepsSummary.succeeded }" />
+                  <i class="failed" :style="{ flexGrow: row.stepsSummary.failed }" />
+                  <i class="cancelled" :style="{ flexGrow: row.stepsSummary.cancelled }" />
+                  <i :style="{ flexGrow: Math.max(0, row.stepsSummary.total - row.stepsSummary.succeeded - row.stepsSummary.failed - row.stepsSummary.cancelled) }" />
+                </span>
                 {{ formatWorkflowProgress(row) }}
               </el-button>
               <span v-else>{{ row.systemName }}</span>
@@ -202,7 +208,6 @@
               <ActionIconButton
                 :label="t('jobs.state')"
                 :icon="View"
-                :loading="loadingStateJobId === row.id"
                 @click="openJobState(row)"
               />
             </div>
@@ -753,65 +758,51 @@
       </div>
     </el-drawer>
 
-    <el-drawer
-      v-model="workflowOpen"
-      append-to-body
-      size="min(580px, 100vw)"
-      :title="t('jobs.workflow.title')"
-    >
-      <div v-if="activeWorkflow" class="workflow-detail">
-        <el-button v-if="workflowPath.length > 1" class="workflow-link" :icon="ArrowLeft" link @click="workflowPath.pop()">
-          {{ t('common.actions.back') }}
-        </el-button>
-        <div class="workflow-detail-header">
-          <div>
-            <h2>{{ jobDisplayName(workflowData?.job ?? activeWorkflow) }}</h2>
-            <span>{{ formatWorkflowProgress(workflowData?.job ?? activeWorkflow) }}</span>
+    <el-dialog v-model="workflowOpen" append-to-body destroy-on-close align-center
+      width="min(1140px, 96vw)" class="job-workflow-dialog" :title="t('jobs.workflow.title')">
+      <template #header>
+        <div v-if="workflowJob && selectedCurrentService" class="run-heading">
+          <el-button v-if="workflowPath.length > 1" :icon="ArrowLeft" link @click="workflowPath.pop()">
+            {{ t('common.actions.back') }}
+          </el-button>
+          <el-icon class="run-icon"><Share /></el-icon>
+          <div class="run-title">
+            <h2>{{ jobDisplayName(workflowJob) }}</h2>
+            <span>{{ serviceLabel(selectedCurrentService) }} · {{ formatDateTime(workflowJob.createdAt) }}</span>
           </div>
-          <el-tag :type="jobStatusTagType((workflowData?.job ?? activeWorkflow).status)" effect="light">
-            {{ jobStatusLabel((workflowData?.job ?? activeWorkflow).status) }}
-          </el-tag>
+          <el-tag :type="jobStatusTagType(workflowJob.status)">{{ jobStatusLabel(workflowJob.status) }}</el-tag>
         </div>
-        <el-alert v-if="workflowLoadError" type="error" :closable="false" :title="workflowLoadError" />
-        <el-button v-if="workflowLoadError" class="workflow-link" link type="primary" :loading="workflowLoading" @click="loadWorkflow()">
-          {{ t('common.loadError.retry') }}
-        </el-button>
-        <el-skeleton v-if="workflowLoading && !workflowData" :rows="4" animated />
-        <JobStepList v-else-if="workflowSteps.length" :steps="workflowSteps">
-          <template #default="{ run }">
-            <div class="workflow-step-actions">
-              <span>{{ t('jobs.workflow.attempts', { current: run.attempts, max: run.maxAttempts }) }}</span>
-              <el-tag :type="jobStatusTagType(run.status)" size="small" effect="light">{{ jobStatusLabel(run.status) }}</el-tag>
-              <ActionIconButton v-if="run.isWorkflow" :label="t('jobs.workflow.title')" :icon="Share" @click="openWorkflow(run, true)" />
-              <ActionIconButton :label="t('jobs.state')" :icon="View" :loading="loadingStateJobId === run.id" @click="openJobState(run)" />
-            </div>
-          </template>
-        </JobStepList>
-        <el-empty v-else-if="workflowData" :description="t('jobs.workflow.empty')" />
-      </div>
-    </el-drawer>
-
-    <el-dialog
-      v-model="stateDialogOpen"
-      :title="t('jobs.stateTitle')"
-      width="min(900px, 94vw)"
-      destroy-on-close
-      append-to-body
-    >
-      <div v-if="selectedStateJob" class="state-dialog-meta">
-        <div>
-          <span>{{ t('common.labels.job') }}</span>
-          <strong>{{ jobDisplayName(selectedStateJob) }}</strong>
-          <small>{{ selectedStateJob.systemName }}</small>
+      </template>
+      <el-alert v-if="workflowLoadError" type="error" :closable="false" :title="workflowLoadError">
+        <el-button link type="primary" :loading="workflowLoading" @click="loadWorkflow()">{{ t('common.loadError.retry') }}</el-button>
+      </el-alert>
+      <el-skeleton v-if="workflowLoading && !workflowData" :rows="4" animated />
+      <JobWorkflowGraph v-else-if="workflowData?.steps.length && selectedCurrentService" :key="workflowData.job.id"
+        :steps="workflowData.steps" :service="selectedCurrentService" :display-name="jobDisplayName"
+        :status-label="jobStatusLabel" :tag-type="jobStatusTagType" @open="openWorkflow($event, true)" />
+      <el-empty v-else-if="workflowData" :description="t('jobs.workflow.empty')" />
+      <template #footer>
+        <div class="run-footer">
+          <span v-if="workflowJob">{{ t('common.labels.updatedAt') }} · {{ formatDateTime(workflowJob.updatedAt) }}</span>
+          <el-button @click="workflowOpen = false">{{ t('common.actions.close') }}</el-button>
         </div>
-        <el-tag :type="jobStatusTagType(selectedStateJob.status)" :class="jobStatusTagClass(selectedStateJob.status)" effect="light">
-          {{ jobStatusLabel(selectedStateJob.status) }}
-        </el-tag>
-      </div>
+      </template>
+    </el-dialog>
 
-      <el-skeleton v-if="isLoadingJobState" :rows="8" animated />
-      <template v-else><pre class="state-preview">{{ formattedJobState }}</pre><template v-if="jobOutput !== null"><h3>{{ t('jobs.output') }}</h3><pre class="state-preview">{{ jobOutput }}</pre></template></template>
-
+    <el-dialog v-model="stateDialogOpen" width="min(900px, 94vw)" destroy-on-close append-to-body
+      :title="t('jobs.stateTitle')" class="job-workflow-dialog" align-center>
+      <template #header>
+        <div v-if="selectedStateJob" class="run-heading">
+          <div class="run-title">
+            <h2>{{ jobDisplayName(selectedStateJob) }}</h2>
+            <span>{{ selectedStateJob.systemName }}</span>
+          </div>
+          <el-tag :type="jobStatusTagType(selectedStateJob.status)">{{ jobStatusLabel(selectedStateJob.status) }}</el-tag>
+        </div>
+      </template>
+      <JobRunDetails v-if="stateDialogOpen && selectedStateJob && selectedCurrentService" :key="selectedStateJob.id"
+        :service="selectedCurrentService" :job="selectedStateJob" :name="jobDisplayName(selectedStateJob)"
+        :status="jobStatusLabel(selectedStateJob.status)" :tag-type="jobStatusTagType(selectedStateJob.status)" />
       <template #footer>
         <el-button @click="stateDialogOpen = false">{{ t('common.actions.close') }}</el-button>
       </template>
@@ -821,7 +812,7 @@
 
 <script setup lang="ts">
 import { useDialogGuard } from '@/composables/useDialogGuard'
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { ElMessage, ElMessageBox, ElNotification } from 'element-plus'
 import { ArrowLeft, Close, Delete, Edit, Filter, Share, View } from '@element-plus/icons-vue'
@@ -829,6 +820,7 @@ import ActionIconButton from '@/components/common/ActionIconButton.vue'
 import SortableColumnHeader from '@/components/common/SortableColumnHeader.vue'
 import ZeroPagination from '@/components/common/ZeroPagination.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
+import JobRunDetails from '@/components/jobs/JobRunDetails.vue'
 import JobStepList from '@/components/jobs/JobStepList.vue'
 import DynamicSchemaForm, {
   type DynamicSchemaField,
@@ -842,7 +834,6 @@ import {
   getGatewayJobs,
   getServiceJobSchedules,
   getServiceJobs,
-  getServiceJobState,
   getServiceJobWorkflow,
   getServiceNamedObjects,
   patchField,
@@ -900,7 +891,6 @@ const isCreatingJob = ref(false)
 const isSavingSchedule = ref(false)
 const isLoadingCurrentJobs = ref(false)
 const isLoadingSchedules = ref(false)
-const isLoadingJobState = ref(false)
 const isLoadingUploads = ref(false)
 const isLoadingCurrencies = ref(false)
 const isLoadingProducts = ref(false)
@@ -963,21 +953,14 @@ const services = ref<Record<string, JobsServiceModel>>({})
 const currentJobs = ref<JobModel[]>([])
 const schedules = ref<JobScheduleModel[]>([])
 const selectedStateJob = ref<JobModel | null>(null)
+const JobWorkflowGraph = defineAsyncComponent(() => import('@/components/jobs/JobWorkflowGraph.vue'))
 const workflowOpen = ref(false)
 const workflowPath = ref<JobModel[]>([])
 const activeWorkflow = computed(() => workflowPath.value[workflowPath.value.length - 1])
 const workflowData = ref<JobWorkflowModel>()
 const workflowLoading = ref(false)
 const workflowLoadError = ref('')
-const workflowSteps = computed(() => (workflowData.value?.steps ?? []).map(run => ({
-  key: run.stepKey ?? run.id,
-  name: jobDisplayName(run),
-  dependsOn: run.dependsOn,
-  run,
-})))
-const jobState = ref('')
-const jobOutput = ref<string | null>(null)
-const loadingStateJobId = ref<string | null>(null)
+const workflowJob = computed(() => workflowData.value?.job ?? activeWorkflow.value)
 const cancellingJobId = ref<string | null>(null)
 const updatingScheduleId = ref<string | null>(null)
 const deletingScheduleId = ref<string | null>(null)
@@ -993,7 +976,7 @@ const inputState = reactive<Record<string, string | number | boolean | null>>({}
 const loadingNamedObjectGroups = ref<Set<string>>(new Set())
 let jobUpdatesConnection: JobUpdatesConnection | null = null
 let jobConnectionVersion = 0
-let currentJobsRequestVersion = 0, schedulesRequestVersion = 0, stateRequestVersion = 0
+let currentJobsRequestVersion = 0, schedulesRequestVersion = 0
 let workflowRequestVersion = 0
 let jobEventRevision = 0
 let workflowEventRevision = 0
@@ -1103,16 +1086,6 @@ const scheduleServiceAvailableJobs = computed<JobDefinitionModel[]>(() => {
   return services.value[selectedScheduleService.value]?.jobs ?? []
 })
 
-const formattedJobState = computed(() => {
-  if (!jobState.value) return t('jobs.emptyState')
-
-  try {
-    return JSON.stringify(JSON.parse(jobState.value), null, 2)
-  } catch {
-    return jobState.value
-  }
-})
-
 const allJobs = computed<ServiceJobDefinition[]>(() => Object.entries(services.value)
   .flatMap(([serviceKey, service]) => service.jobs.map((job) => ({
     serviceKey,
@@ -1160,7 +1133,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(async () => {
-  ++currentJobsRequestVersion; ++schedulesRequestVersion; ++stateRequestVersion
+  ++currentJobsRequestVersion; ++schedulesRequestVersion
   ++workflowRequestVersion
   workflowOpen.value = false
   clearInterval(jobPollTimer)
@@ -2299,29 +2272,9 @@ async function cancelJob(row: JobModel) {
   }
 }
 
-async function openJobState(row: JobModel) {
-  if (!selectedCurrentService.value) return
-  const request = ++stateRequestVersion
-
+function openJobState(row: JobModel) {
   selectedStateJob.value = row
-  jobState.value = ''
-  jobOutput.value = null
   stateDialogOpen.value = true
-  isLoadingJobState.value = true
-  loadingStateJobId.value = row.id
-
-  try {
-    const response = await getServiceJobState(selectedCurrentService.value, row.id)
-    if (request !== stateRequestVersion) return
-    jobState.value = response.state
-    jobOutput.value = response.output ?? null
-  } catch (error) {
-    if (request !== stateRequestVersion) return
-    stateDialogOpen.value = false
-    ElMessage.error(error instanceof Error ? error.message : t('jobs.stateLoadError'))
-  } finally {
-    if (request === stateRequestVersion) { isLoadingJobState.value = false; loadingStateJobId.value = null }
-  }
 }
 
 function jobDefinitionName(systemName: string) {
@@ -2354,7 +2307,7 @@ function jobStatusLabel(status: JobStatus | string) {
 }
 
 function jobStatusTagType(status: JobStatus | string) {
-  const types: Record<JobStatus, '' | 'success' | 'warning' | 'info' | 'danger'> = {
+  const types: Record<JobStatus, 'success' | 'warning' | 'info' | 'danger'> = {
     Pending: 'info',
     Locked: 'warning',
     Processing: 'warning',
@@ -2642,12 +2595,22 @@ const draftGuard0 = useDialogGuard(drawerOpen, computed(() => isCreatingJob.valu
 }
 
 .workflow-link { align-self: flex-start; justify-self: start; height: auto; margin: 0; padding: 2px 0; }
-.workflow-detail { display: grid; gap: 12px; }
-.workflow-detail-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.workflow-detail-header h2 { margin: 0 0 3px; font-size: 18px; font-weight: 650; }
-.workflow-detail-header > div > span { color: var(--app-text-muted); }
-.workflow-step-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.workflow-step-actions > span:first-child { color: var(--app-text-muted); font-size: 12px; }
+.workflow-progress { display: inline-flex; height: 6px; width: 70px; border-radius: 4px; background: #dce5eb; overflow: hidden; margin-right: 8px; }
+.workflow-progress i { flex-basis: 0; }
+.workflow-progress .success { background: #07805b; }
+.workflow-progress .failed { background: #c33846; }
+.workflow-progress .cancelled { background: #8c65ac; }
+.run-heading, .run-footer { display: flex; align-items: center; gap: 12px; }
+.run-heading { padding-right: 22px; flex-wrap: wrap; }
+.run-icon { padding: 10px; box-sizing: content-box; border-radius: 9px; color: var(--app-primary); background: var(--app-primary-soft); font-size: 21px; }
+.run-title { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.run-title h2 { font-size: 20px; font-weight: 650; color: var(--app-text); margin: 0 0 5px; }
+.run-title span, .run-footer { font-size: 13px; color: var(--app-text-muted); }
+.run-footer { justify-content: space-between; }
+:global(.el-dialog.job-workflow-dialog) { padding: 0; border-radius: 12px; overflow: hidden; }
+:global(.job-workflow-dialog .el-dialog__header) { padding: 18px 22px; border-bottom: 1px solid var(--app-border); }
+:global(.job-workflow-dialog .el-dialog__body) { padding: 0 22px; overflow: auto; max-height: 68vh; }
+:global(.job-workflow-dialog .el-dialog__footer) { padding: 10px 22px; border-top: 1px solid var(--app-border); }
 .workflow-definition { margin-bottom: 12px; }
 .workflow-definition > summary { cursor: pointer; font-weight: 600; }
 
@@ -2682,47 +2645,6 @@ const draftGuard0 = useDialogGuard(drawerOpen, computed(() => isCreatingJob.valu
 
 .current-jobs-footer--left {
   justify-content: flex-start;
-}
-
-.state-dialog-meta {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 14px;
-  margin-bottom: 14px;
-}
-
-.state-dialog-meta div {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.state-dialog-meta span,
-.state-dialog-meta small {
-  color: #64748b;
-  font-size: 12px;
-}
-
-.state-dialog-meta strong {
-  color: #111827;
-  font-weight: 650;
-}
-
-.state-preview {
-  max-height: min(68vh, 720px);
-  overflow: auto;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  background: #0f172a;
-  color: #e2e8f0;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-  font-size: 12px;
-  line-height: 1.55;
-  margin: 0;
-  padding: 14px;
-  white-space: pre;
 }
 
 .available-jobs-panel {
